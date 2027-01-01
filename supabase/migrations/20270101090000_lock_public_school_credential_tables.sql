@@ -4,6 +4,22 @@
 
 BEGIN;
 
+-- Future objects created by the migration owner must not become browser APIs
+-- merely because they live in the exposed public schema. Keep service_role's
+-- existing schema defaults; future public browser access must be granted
+-- explicitly by a reviewed migration.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL PRIVILEGES ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL PRIVILEGES ON SEQUENCES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated;
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC unless explicitly revoked.
+-- This global default prevents future postgres-owned functions in any schema
+-- from silently becoming callable by every database role.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
 ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
