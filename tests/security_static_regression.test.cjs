@@ -82,3 +82,70 @@ test("cross-day target picker uses textContent for names, labels, schedules and 
   assert.match(source, /setAttribute\('data-editor-crossday-slot'/);
   assert.match(source, /button\.append\(heading,schedule\)/);
 });
+
+
+test("frontend Student Affairs security actions are implemented by the current Edge handler", () => {
+  const frontend = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const edge = fs.readFileSync(path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"), "utf8");
+  const actions = [
+    "app_data_gateway_read",
+    "app_data_gateway_delta",
+    "app_data_gateway_write",
+    "admin_pin_sync",
+    "admin_rotate_pin",
+    "admin_force_rotate_pin",
+    "teacher_change_own_pin",
+    "teacher_rotate_own_pin",
+    "admin_rotate_beneficiary_pin",
+    "app_duty_report_write",
+    "admin_create_beneficiary",
+    "admin_update_beneficiary",
+    "admin_delete_beneficiary",
+  ];
+
+  for (const action of actions) {
+    assert.match(
+      frontend,
+      new RegExp("action\\\\s*:\\\\s*[\\"']" + action + "[\\"']"),
+      "frontend must call the documented action: " + action,
+    );
+    assert.match(
+      edge,
+      new RegExp("body\\\\??\\\\.action\\\\s*===\\\\s*[\\"']" + action + "[\\"']"),
+      "Student Affairs Edge handler must implement: " + action,
+    );
+  }
+
+  assert.match(edge, /handleDutyReportWrite\\(req, body, writeDependencies\\)/);
+  assert.match(edge, /handleAppDataGatewayWrite\\(req, body, writeDependencies\\)/);
+});
+
+test("beneficiary permission updates reject PIN material and use the dedicated rate-limited reset path", () => {
+  const edge = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"),
+    "utf8",
+  );
+
+  const updateStart = edge.indexOf('if (body?.action === "admin_update_beneficiary"');
+  const updateEnd = edge.indexOf('\\n  if (body?.action ===', updateStart + 1);
+  assert.ok(updateStart >= 0 && updateEnd > updateStart, "could not isolate beneficiary update handler");
+  const updateHandler = edge.slice(updateStart, updateEnd);
+
+  assert.match(
+    updateHandler,
+    /if \\(!isDelete && \\(body\\.pin_hash !== undefined \\|\\| body\\.pin_salt !== undefined\\)\\)/,
+  );
+  assert.doesNotMatch(updateHandler, /pinHash\\s*=\\s*body\\.pin_hash/);
+  assert.doesNotMatch(updateHandler, /pinSalt\\s*=\\s*body\\.pin_salt/);
+
+  const rotateStart = edge.indexOf('if (body?.action === "admin_rotate_beneficiary_pin")');
+  const rotateEnd = edge.indexOf('\\n  if (body?.action ===', rotateStart + 1);
+  assert.ok(rotateStart >= 0 && rotateEnd > rotateStart, "could not isolate beneficiary PIN reset handler");
+  const rotateHandler = edge.slice(rotateStart, rotateEnd);
+
+  assert.match(rotateHandler, /rateLimit\\(req\\)/);
+  assert.match(rotateHandler, /isAppPinAlreadyAssigned\\(newPin\\)/);
+  assert.match(rotateHandler, /pbkdf2\\(/);
+  assert.match(rotateHandler, /admin_manage_beneficiary_academic_guarded/);
+  assert.match(rotateHandler, /sessions_revoked:\\s*true/);
+});
