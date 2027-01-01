@@ -4,7 +4,7 @@
 // 2026-12-29: persist daily signature approval failure stages in the isolated draft; clarify approval confirmation.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
 // 2027-01-01: force installed PWAs onto the offline PIN reauthentication release.
-const CACHE_NAME = 'abudujana-app-v437';
+const CACHE_NAME = 'abudujana-app-v438';
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,13 +18,13 @@ const APP_SHELL = [
   './admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1',
   './exam-control-integration.js?v=20261231-exam-perf-1',
   './exam-command.html',
-  './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
 ];
 const STARTUP_ASSETS = [
   './pearl-emerald-royale.css?v=20261220-dashboard-palette-2',
-  './assets/1796025364571.jpeg',
+  './assets/Code_Generated_Image.webp?v=20270101-login-original-background-2',
+  './icons/icon-192.png',
   './logo.png'
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
@@ -87,6 +87,22 @@ async function cacheMissingAssets(cache, assetPaths) {
   if (missing.length) await cache.addAll(missing);
 }
 
+/**
+ * Remove only the superseded login backgrounds after the replacement artwork
+ * has been successfully precached. Query variants are covered by pathname.
+ */
+async function removeObsoleteLoginArtwork(cache) {
+  const obsoletePathnames = new Set([
+    new URL('./assets/1796025364571.jpeg', self.registration.scope).pathname,
+    new URL('./assets/login-bg-omani.webp', self.registration.scope).pathname
+  ]);
+  const requests = await cache.keys();
+  await Promise.all(requests.filter(request => {
+    const url = new URL(request.url);
+    return url.origin === self.location.origin && obsoletePathnames.has(url.pathname);
+  }).map(request => cache.delete(request)));
+}
+
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -126,6 +142,7 @@ self.addEventListener('install', event => {
         const cache = await caches.open(RUNTIME_CACHE);
         await cache.addAll(['./logo.png']);
         await cacheMissingAssets(cache, STARTUP_ASSETS.filter(path => path !== './logo.png'));
+        await removeObsoleteLoginArtwork(cache);
       })();
       const examControlAssetPrecache = (async () => {
         // Preserve the complete standalone Exam Control offline bundle while
