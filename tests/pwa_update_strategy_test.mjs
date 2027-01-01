@@ -24,7 +24,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
-  assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
+  assert.ok(sw.includes("'./assets/login-bg-omani.webp?v=20270101-login-oman-heritage-1'"));
   assert.ok(sw.includes("function isVersionedCodeAsset(path)"));
   assert.ok(sw.includes("async function cacheMissingAssets(cache, assetPaths)"));
   assert.ok(sw.includes("await cache.addAll(['./logo.png'])"));
@@ -58,8 +58,8 @@ test('service worker rotates the app shell while preserving the runtime asset ca
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2027-01-01-offline-session-security-1');
-  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
+  assert.equal(appBuildVersion, '2027-01-01-login-oman-heritage-1');
+  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/login-bg-omani.webp?v=20270101-login-oman-heritage-1" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261230-demand-owner-1'));
@@ -232,7 +232,7 @@ test('traditional PIN gate uses one native numeric password field and preserves 
   const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
   const login = html.slice(loginStart, loginEnd);
   assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
-  assert.ok(login.includes('العلمُ بناءٌ، والأخلاقُ أساسُه'));
+  assert.ok(login.includes('العلمُ بَناءٌ، والأخلاقُ أساسُه'));
   assert.ok(login.includes('for="schoolLoginPinInput"'));
   assert.match(login, /type="password"/);
   assert.match(login, /inputmode="numeric"/);
@@ -249,55 +249,55 @@ test('traditional PIN gate uses one native numeric password field and preserves 
   assert.equal(manifest.theme_color, '#04121f');
 });
 
-test('traditional PIN gate keeps its semantic form, responsive CSS, and existing PWA shell', () => {
- const head=html.slice(0,html.indexOf('</head>'));
- assert.equal((head.match(/<style/g)||[]).length,head.split('</style>').length-1,'all head style tags must close before </head>');
- const bodyStart=html.indexOf('<body');
- const loginStart=html.indexOf('<div id="loginView"');
- assert.ok(bodyStart>0&&loginStart>bodyStart);
- assert.ok(loginStart<html.indexOf('</main>',loginStart));
- const login=html.slice(loginStart,html.indexOf('<section id="uiReviewLauncher"',loginStart));
- assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
- assert.match(login, /<input id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
- assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
- assert.equal(login.includes("schoolLoginPad"),false);
- assert.equal(login.includes("data-digit="),false);
- assert.ok(html.includes("traditional-native-pin-login"));
- assert.ok(html.includes("min-height:100dvh"));
- assert.ok(!head.includes('<script src='));
- assert.equal(manifest.orientation,'any');
+test('Omani heritage PIN gate uses a protected non-submitting form and versioned PWA shell', () => {
+  const head=html.slice(0,html.indexOf('</head>'));
+  assert.equal((head.match(/<style/g)||[]).length,head.split('</style>').length-1,'all head style tags must close before </head>');
+  const bodyStart=html.indexOf('<body');
+  const loginStart=html.indexOf('<div id="loginView"');
+  assert.ok(bodyStart>0&&loginStart>bodyStart);
+  assert.ok(loginStart<html.indexOf('</main>',loginStart));
+  const login=html.slice(loginStart,html.indexOf('<section id="uiReviewLauncher"',loginStart));
+  assert.match(login, /<form id="schoolLoginForm"[^>]*action="javascript:void\\(0\\)" novalidate autocomplete="off"/);
+  assert.match(login, /<input id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
+  assert.match(login, /<button type="button" class="login-submit-btn" id="loginSubmitBtn">/);
+  assert.equal(login.includes("schoolLoginPad"),false);
+  assert.equal(login.includes("data-digit="),false);
+  assert.ok(html.includes("oman-heritage-login-v1"));
+  assert.ok(html.includes("min-height:100dvh"));
+  assert.ok(!head.includes('<script src='));
+  assert.equal(manifest.orientation,'any');
 });
 
-test('traditional login remains scrollable and keeps input and submit controls usable on short viewports', () => {
-  const styleStart = html.indexOf('<style id="traditional-native-pin-login">');
+test('Omani heritage login keeps all controls in natural flex flow on short viewports', () => {
+  const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
   const styleEnd = html.indexOf('</style>', styleStart);
   assert.ok(styleStart >= 0 && styleEnd > styleStart);
   const style = html.slice(styleStart, styleEnd);
-  assert.ok(style.includes('overflow-y:auto!important'));
-  assert.ok(style.includes('min-height:100svh'));
-  assert.ok(style.includes('max-height:620px'));
-  assert.ok(style.includes('height:58px;min-height:58px'));
-  assert.ok(style.includes('min-height:56px'));
-  assert.ok(style.includes('inputmode') === false, 'keyboard hints belong to the native input, not CSS');
+  assert.ok(style.includes('.login-content{position:relative!important'));
+  assert.ok(style.includes('display:flex!important;flex:1 0 auto!important;flex-direction:column!important'));
+  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(style.includes('max-height:680px'));
+  assert.ok(style.includes('max-width:360px'));
+  assert.ok(style.includes('height:54px!important'));
+  assert.ok(style.includes('min-height:100dvh!important'));
+  assert.ok(!style.includes('.login-form{position:absolute'));
 });
 
-test('iOS login form moves above the software keyboard while the PIN field is focused', () => {
+test('PIN and supporting text stay in natural flow when the mobile keyboard opens', () => {
   const initializerStart = html.indexOf('function initSchoolLoginPad()');
   const initializerEnd = html.indexOf('async function handleUserLogin(e)', initializerStart);
   assert.ok(initializerStart >= 0 && initializerEnd > initializerStart);
   const initializer = html.slice(initializerStart, initializerEnd);
-  assert.ok(initializer.includes('input.addEventListener("focus"'));
-  assert.ok(initializer.includes('view.classList.add("login-keyboard-open")'));
-  assert.ok(initializer.includes('input.addEventListener("blur"'));
-  assert.ok(initializer.includes('},700);'));
+  assert.ok(initializer.includes('input.addEventListener("input"'));
+  assert.ok(!initializer.includes('view.classList.add("login-keyboard-open")'));
+  assert.ok(!initializer.includes('input.addEventListener("blur"'));
 
-  const mobileStyleStart = html.indexOf('<style id="school-login-fullscreen-mobile">');
-  const mobileStyleEnd = html.indexOf('</style>', mobileStyleStart);
-  assert.ok(mobileStyleStart >= 0 && mobileStyleEnd > mobileStyleStart);
-  const mobileStyle = html.slice(mobileStyleStart, mobileStyleEnd);
-  assert.ok(mobileStyle.includes('#loginView.school-login.login-keyboard-open .sl-form'));
-  assert.ok(mobileStyle.includes('top:max(18px,calc(49.5% - 112px))!important;'));
-  assert.ok(mobileStyle.includes('top:12px!important;'));
+  const loginStyleStart = html.indexOf('<style id="oman-heritage-login-v1">');
+  const loginStyleEnd = html.indexOf('</style>', loginStyleStart);
+  const loginStyle = html.slice(loginStyleStart, loginStyleEnd);
+  assert.ok(loginStyle.includes('.login-content{position:relative!important'));
+  assert.ok(loginStyle.includes('.login-form{position:relative!important'));
+  assert.ok(!loginStyle.includes('.login-form{position:absolute'));
 });
 
 test('login screen has no animated canvas or decorative motion controller', () => {
@@ -354,17 +354,25 @@ test('touch-first devices use a static traditional login without animation depen
   assert.match(html, /@media\(max-width:380px\)/);
 });
 
-test('native PIN input does not alter lazy chart loading or application script dependencies', () => {
-  assert.equal(html.includes('Critical PIN interaction bootstrap'), false);
-  assert.equal(html.includes('__schoolLoginEarlyPin'), false);
-  assert.equal(html.includes('__schoolLoginPinApi'), false);
-  assert.equal(html.includes('schoolLoginPad'), false);
+test('early PIN bootstrap protects cold-start input without changing auth and lazy-loading paths', () => {
+  const loginStart = html.indexOf('<div id="loginView"');
+  const reviewStart = html.indexOf('<section id="uiReviewLauncher"', loginStart);
+  const login = html.slice(loginStart, reviewStart);
+  assert.ok(login.includes('Critical PIN interaction bootstrap'));
+  assert.ok(login.includes('button.addEventListener("click", requestLogin, true)'));
+  assert.ok(login.includes('form.addEventListener("submit", requestLogin, true)'));
+  assert.ok(login.includes('if (event.key === "Enter") requestLogin(event)'));
+  assert.ok(login.includes('جاري تهيئة النظام...'));
+  assert.ok(html.includes('window.__schoolLoginEarlyPin?.ready(handleUserLogin)'));
+  assert.ok(login.includes('loginHandler({ preventDefault() {} })'));
+  assert.equal(login.includes('type="button" class="login-eye'),false);
+  assert.equal(login.includes('schoolLoginPad'),false);
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
-  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'),false);
   assert.ok(html.includes('<script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>'));
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>'));
-  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'), false, 'the unused Supabase Auth SDK must not load on PWA startup');
-  assert.equal(html.includes('window.supabase.createClient'), false);
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'),false);
+  assert.equal(html.includes('window.supabase.createClient'),false);
 });
 
 test('PWA update releases use a new worker URL, fresh app-shell cache, and bounded activation sequence', () => {
@@ -422,25 +430,37 @@ test('PWA activation preserves caches owned by other apps on the same origin', (
   assert.ok(activate.includes("isSchoolAppCache(key)"));
 });
 
-test('login screen is never covered by the PWA update notice after a worker takeover', () => {
+test('login screen is never reloaded or covered by a PWA update notice during PIN entry', () => {
   const updateStart = html.indexOf("const hadControllerAtStartup = Boolean(navigator.serviceWorker.controller);");
   const updateEnd = html.indexOf("  // Register immediately instead of waiting for window.load", updateStart);
   const lifecycle = html.slice(updateStart, updateEnd);
   assert.ok(lifecycle.includes('document.body.classList.contains("login-mode")'));
-  assert.ok(lifecycle.includes("if (loginIsVisible)") && lifecycle.includes("window.location.reload()"));
+  const loginBranchStart = lifecycle.indexOf("if (loginIsVisible)");
+  const loginBranchEnd = lifecycle.indexOf("    showPwaUpdateNotice();", loginBranchStart);
+  const loginBranch = lifecycle.slice(loginBranchStart, loginBranchEnd);
+  assert.ok(loginBranch.includes("pwaUpdatePendingDuringLogin = true;"));
+  assert.doesNotMatch(loginBranch, /window\\.location\\.reload\\(\\)/);
+  assert.ok(lifecycle.includes("window.__schoolPwaNotifyLoginComplete = ()"));
   assert.ok(lifecycle.includes('if (document.body.classList.contains("login-mode")) return'));
   assert.ok(lifecycle.includes("pointer-events:none"));
   assert.ok(lifecycle.includes('noticeActions.style.pointerEvents = "auto"'));
+  assert.ok(lifecycle.includes('notice.querySelector("[data-pwa-refresh]")?.addEventListener("click", () => window.location.reload())'));
 });
 
-test('native login form uses standard browser submission without custom pointer interception', () => {
+test('login button never submits the browser form and intercepts early taps safely', () => {
   const loginStart = html.indexOf('<div id="loginView"');
   const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
   const login = html.slice(loginStart, loginEnd);
-  assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
-  assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
-  assert.equal(html.includes('submitButton.addEventListener("pointerup"'), false);
-  assert.equal(html.includes('schoolLoginPad'), false);
+  assert.match(login, /<form id="schoolLoginForm"[^>]*action="javascript:void\\(0\\)" novalidate autocomplete="off"/);
+  assert.match(login, /<button type="button" class="login-submit-btn" id="loginSubmitBtn">/);
+  assert.ok(login.includes('button.addEventListener("click", requestLogin, true)'));
+  assert.ok(login.includes('form.addEventListener("submit", requestLogin, true)'));
+  assert.equal(login.includes('id="login-eye"'),false);
+  assert.equal(login.includes('schoolLoginPad'),false);
+  const handler = html.slice(html.indexOf("async function handleUserLogin(e)"), html.indexOf("async function findUserByPinWithRecord"));
+  assert.ok(handler.includes('action: "app_login", pin'));
+  assert.ok(!handler.includes('showToast("أهلاً بك: " + activeUser.name, "success")'));
+  assert.ok(handler.includes('setSchoolLoginPin("")'));
 });
 
 
