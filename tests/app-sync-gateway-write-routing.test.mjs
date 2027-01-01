@@ -229,11 +229,16 @@ test("administrator and teacher PIN changes verify the existing verifier and rev
   assert.match(teacherRoute, /session\.principal\.type !== "teacher"/);
   assert.match(teacherRoute, /verifyNewPin\(currentPin[\s\S]*verifyExistingPin\(currentPin/);
   assert.match(teacherRoute, /app_rotate_own_teacher_pin/);
+  assert.match(adminRoute, /isAppPinAlreadyAssigned\(newPin\)/);
+  assert.match(forcedAdminRoute, /isAppPinAlreadyAssigned\(newPin\)/);
+  assert.match(teacherRoute, /isAppPinAlreadyAssigned\(newPin\)/);
+  assert.match(edge, /async function isAppPinAlreadyAssigned\(pin: string\)/);
 
   const forcedTeacherEnd = edge.indexOf('if (body?.action === "app_duty_report_write")', teacherEnd);
   const forcedTeacherRoute = edge.slice(teacherEnd, forcedTeacherEnd);
   assert.match(forcedTeacherRoute, /principal\.mustChangePin !== true/);
   assert.match(forcedTeacherRoute, /app_rotate_own_teacher_pin/);
+  assert.match(forcedTeacherRoute, /isAppPinAlreadyAssigned\(newPin\)/);
 
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_rotate_general_admin_pin/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.app_rotate_own_teacher_pin/);
