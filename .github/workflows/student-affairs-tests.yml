@@ -513,8 +513,10 @@ jobs:
           CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO PUBLIC, anon, authenticated;
           SQL
-      - name: Apply public school credential-table access lockdown in isolated PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_lock_public_school_credential_tables.sql
+      - name: Prepare server-only school PIN RPCs in isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql
+      - name: Apply final public school credential-table access lockdown
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101100000_lock_public_school_credential_tables.sql
       - name: Verify direct browser-role access is revoked and sample rows are preserved
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/secure_school_table_access.sql
       - name: Verify complete weekly grid, RLS, activation and separate assignments
@@ -1467,8 +1469,10 @@ jobs:
             'qa-security-preservation','2026-12-30','الأربعاء',2,'9/1','QA Reporter','pending'
           );
           SQL
-      - name: Apply school credential-table and privilege-default migration on PostgreSQL 17
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_lock_public_school_credential_tables.sql
+      - name: Prepare server-only school PIN RPCs on PostgreSQL 17
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql
+      - name: Apply final school credential-table lockdown on PostgreSQL 17
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101100000_lock_public_school_credential_tables.sql
       - name: Verify PostgreSQL 17 browser restrictions, PIN lifecycle, and data preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/secure_school_table_access.sql
 
