@@ -50,8 +50,8 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v435';"));
-  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v264';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v436';"));
+  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
   assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
@@ -443,3 +443,21 @@ test('native login form uses standard browser submission without custom pointer 
 });
 
 
+
+
+test('offline-session security release forces installed PWAs onto the reauthentication shell without clearing school data', () => {
+  const build = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
+  const registration = html.match(/workerContainer\\.register\\("([^"]+)"/)?.[1];
+  assert.equal(build, "2027-01-01-offline-session-security-1");
+  assert.equal(registration, "./sw.js?v=20270101-offline-session-security-1");
+  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v436';/);
+  assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v265';/);
+
+  const activationStart = sw.indexOf("self.addEventListener('activate'");
+  const activationEnd = sw.indexOf("function isSupabaseRequest", activationStart);
+  assert.ok(activationStart >= 0 && activationEnd > activationStart);
+  const activation = sw.slice(activationStart, activationEnd);
+  assert.match(activation, /isSchoolAppCache\(key\)/);
+  assert.match(activation, /await self\.clients\.claim\(\)/);
+  assert.doesNotMatch(activation, /indexedDB\.deleteDatabase|localStorage\.clear|sessionStorage\.clear|IDBObjectStore\.clear/);
+});
