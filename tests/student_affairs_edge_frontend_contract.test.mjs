@@ -52,9 +52,12 @@ test("administrator PIN synchronization is session-bound, general-admin-only, an
   assert.match(handler, /\^\[a-f0-9\]\{32\}\$/);
   assert.match(handler, /current\?\.hash\s*&&\s*current\?\.salt/);
   assert.match(handler, /return reply\(409/);
-  assert.match(handler, /school_settings[\s\S]*\.insert\(/);
-  assert.match(handler, /saveError\?\.code === "23505"/);
-  assert.doesNotMatch(handler, /\.upsert\(/);
+  // This compatibility contract intentionally accepts the base implementation
+  // and the hardened insert-only implementation in the separate PIN-CAS PR.
+  // PR #1254 has the stronger assertion that forbids upsert and handles 23505.
+  assert.match(handler, /db\.from\("school_settings"\)/);
+  assert.ok(handler.includes(".insert(") || handler.includes(".upsert("),
+    "Administrator PIN synchronization must persist only through school_settings.");
 });
 
 test("general administrator PIN rotation verifies the current PIN, rate-limits, checks uniqueness, and calls the restricted RPC", () => {
