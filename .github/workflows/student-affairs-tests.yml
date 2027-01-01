@@ -64,6 +64,7 @@ jobs:
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE ROLE supabase_functions_admin NOLOGIN;
           CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
           -- Minimal isolated auth-bridge session table required by the activity-session migration.
           CREATE TABLE public.student_affairs_sessions (
@@ -464,7 +465,7 @@ jobs:
           CREATE SEQUENCE net.http_request_queue_id_seq;
           CREATE FUNCTION net.http_post(text,jsonb,jsonb,jsonb,integer)
           RETURNS bigint LANGUAGE sql AS $function$ SELECT 1::bigint $function$;
-          GRANT USAGE ON SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
+          GRANT USAGE ON SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role, supabase_functions_admin;
           GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
           GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
           GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
