@@ -144,8 +144,12 @@ test("attendance cards keep the full name row and six readable one-line status c
 
     const cardBackgrounds = new Set(result.cards.map(card => card.background));
     const statusAccents = new Set(result.cards.map(card => card.accent));
+    const activeButtonBackgrounds = new Set(result.cards.map(card => card.buttons.find(button => button.ariaPressed === "true")?.background));
     expect(cardBackgrounds.size).toBe(6, "each selected status must visibly tint its whole card");
     expect(statusAccents.size).toBe(6, "each selected status must keep its own side accent");
+    expect(activeButtonBackgrounds.size).toBe(6, "each active status button must use its own solid status color");
+    expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
+      "active status labels must stay white and legible").toBeTruthy();
   }
   await page.close();
 });
@@ -188,7 +192,10 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
       backBg: getComputedStyle(document.querySelector(".att-back-btn")).backgroundColor,
       backText: getComputedStyle(document.querySelector(".att-back-btn")).color,
       backBorder: getComputedStyle(document.querySelector(".att-back-btn")).borderTopColor,
-      title: getComputedStyle(document.querySelector(".att-panel-heading h3")).color
+      title: getComputedStyle(document.querySelector(".att-panel-heading h3")).color,
+      cardBackgrounds: [...document.querySelectorAll("#studentsListContainer .student-row")].map(row => getComputedStyle(row).backgroundColor),
+      cardAccents: [...document.querySelectorAll("#studentsListContainer .student-row")].map(row => getComputedStyle(row).borderRightColor),
+      transitions: getComputedStyle(document.querySelector(".student-row")).transitionProperty
     };
   });
   expect(colors.name).toBe("rgb(248, 250, 252)");
@@ -206,6 +213,9 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
   expect(colors.backText).toBe("rgb(241, 245, 249)");
   expect(colors.backBorder).toBe("rgb(71, 85, 105)");
   expect(colors.title).toBe("rgb(248, 250, 252)");
+  expect(new Set(colors.cardBackgrounds).size).toBe(6);
+  expect(new Set(colors.cardAccents).size).toBe(6);
+  expect(colors.transitions).toContain("background-color");
   await page.close();
 });
 
