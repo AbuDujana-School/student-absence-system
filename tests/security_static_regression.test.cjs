@@ -208,7 +208,7 @@ test("main PWA shell does not initialize the unused Supabase Auth SDK", () => {
 
   // Only the app-shell cache is rotated; offline data stores are untouched.
   assert.match(serviceWorker, /CACHE_NAME\s*=\s*["']abudujana-app-v437["']/);
-  assert.match(serviceWorker, /RUNTIME_CACHE_NAME\s*=\s*["']abudujana-runtime-v265["']/);
+  assert.match(serviceWorker, /RUNTIME_CACHE\s*=\s*["']abudujana-static-v265["']/);
 });
 
 test("frontend Student Affairs security actions are implemented by the current Edge handler", () => {
