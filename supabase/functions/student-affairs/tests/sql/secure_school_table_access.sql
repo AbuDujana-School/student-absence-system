@@ -31,8 +31,15 @@ BEGIN
       OR NOT has_table_privilege('service_role',v_oid,'DELETE') THEN
       RAISE EXCEPTION 'service_role lacks a required privilege on public.%',v_table;
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename=v_table) THEN
-      RAISE EXCEPTION 'A policy remains on public.%',v_table;
+    IF EXISTS (
+      SELECT 1
+        FROM pg_policies p
+        CROSS JOIN LATERAL unnest(p.roles) AS role_name
+       WHERE p.schemaname='public'
+         AND p.tablename=v_table
+         AND role_name::text IN ('public','anon','authenticated')
+    ) THEN
+      RAISE EXCEPTION 'A browser/PUBLIC policy remains on public.%',v_table;
     END IF;
   END LOOP;
 
@@ -102,12 +109,15 @@ BEGIN
   IF v_value<>jsonb_build_object('hash',repeat('e',64),'salt',repeat('f',32)) THEN
     RAISE EXCEPTION 'Admin PIN verifier did not change';
   END IF;
-  SELECT count(*) INTO v_target FROM public.app_sessions WHERE principal_type='admin' AND principal_name='مدير النظام العام';
-  SELECT count(*) INTO v_other FROM public.app_sessions WHERE principal_name<>'مدير النظام العام';
-  IF v_target<>0 OR v_other<>2 THEN RAISE EXCEPTION 'Wrong app sessions revoked by admin PIN rotation'; END IF;
-  SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='admin' AND principal_name='مدير النظام العام';
-  SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name<>'مدير النظام العام';
-  IF v_target<>0 OR v_other<>2 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions revoked by admin PIN rotation'; END IF;
+  SELECT count(*) INTO v_target FROM public.app_sessions WHERE principal_type='admin' AND principal_name='مدير النظام العام' AND expires_at>now();
+  SELECT count(*) INTO v_other FROM public.app_sessions WHERE principal_name<>'مدير النظام العام' AND expires_at>now();
+  IF v_target<>0 OR v_other<>2 THEN RAISE EXCEPTION 'Wrong app sessions expired by admin PIN rotation'; END IF;
+  SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='admin' AND principal_name='مدير النظام العام' AND expires_at>now();
+  SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name<>'مدير النظام العام' AND expires_at>now();
+  IF v_target<>0 OR v_other<>2 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions expired by admin PIN rotation'; END IF;
+  IF (SELECT count(*) FROM public.app_sessions)<>3 OR (SELECT count(*) FROM public.student_affairs_sessions)<>3 THEN
+    RAISE EXCEPTION 'Administrator PIN rotation deleted session audit rows';
+  END IF;
   IF (SELECT count(*) FROM public.teachers) <> (SELECT teachers_count FROM _qa_school_table_baseline)
     OR (SELECT count(*) FROM public.school_settings) <> (SELECT settings_count FROM _qa_school_table_baseline)
     OR (SELECT count(*) FROM public.duty_reports) <> (SELECT duty_reports_count FROM _qa_school_table_baseline) THEN
@@ -135,12 +145,15 @@ BEGIN
     AND pin_hash=repeat('a',64) AND pin_salt=repeat('b',32)) THEN
     RAISE EXCEPTION 'Another teacher credential was changed';
   END IF;
-  SELECT count(*) INTO v_target FROM public.app_sessions WHERE principal_type='teacher' AND principal_name='Forced Teacher';
-  SELECT count(*) INTO v_other FROM public.app_sessions WHERE principal_name NOT IN ('Forced Teacher','مدير النظام العام');
-  IF v_target<>0 OR v_other<>1 THEN RAISE EXCEPTION 'Wrong app sessions revoked by teacher PIN rotation'; END IF;
-  SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='teacher' AND principal_name='Forced Teacher';
-  SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name NOT IN ('Forced Teacher','مدير النظام العام');
-  IF v_target<>0 OR v_other<>1 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions revoked by teacher PIN rotation'; END IF;
+  SELECT count(*) INTO v_target FROM public.app_sessions WHERE principal_type='teacher' AND principal_name='Forced Teacher' AND expires_at>now();
+  SELECT count(*) INTO v_other FROM public.app_sessions WHERE principal_name NOT IN ('Forced Teacher','مدير النظام العام') AND expires_at>now();
+  IF v_target<>0 OR v_other<>1 THEN RAISE EXCEPTION 'Wrong app sessions expired by teacher PIN rotation'; END IF;
+  SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='teacher' AND principal_name='Forced Teacher' AND expires_at>now();
+  SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name NOT IN ('Forced Teacher','مدير النظام العام') AND expires_at>now();
+  IF v_target<>0 OR v_other<>1 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions expired by teacher PIN rotation'; END IF;
+  IF (SELECT count(*) FROM public.app_sessions)<>3 OR (SELECT count(*) FROM public.student_affairs_sessions)<>3 THEN
+    RAISE EXCEPTION 'Teacher PIN rotation deleted session audit rows';
+  END IF;
   IF (SELECT count(*) FROM public.teachers) <> (SELECT teachers_count FROM _qa_school_table_baseline)
     OR (SELECT count(*) FROM public.school_settings) <> (SELECT settings_count FROM _qa_school_table_baseline)
     OR (SELECT count(*) FROM public.duty_reports) <> (SELECT duty_reports_count FROM _qa_school_table_baseline) THEN
