@@ -1060,35 +1060,13 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       typeof db === "object"
     , undefined, { timeout: 30000 });
 
-    // Temporary diagnosis: record the exact caller that hides the behavior
-    // session after the period-selection handler has opened it.
     await page.evaluate(() => {
-      const target = document.getElementById("behaviorSessionView");
-      const tokenList = target.classList;
-      window.__behaviorViewTrace = [];
-      for (const method of ["add", "remove", "toggle", "replace"]) {
-        const original = DOMTokenList.prototype[method];
-        DOMTokenList.prototype[method] = function (...args) {
-          if (this === tokenList) {
-            window.__behaviorViewTrace.push({
-              method, args: args.map(String), className: target.className,
-              stack: new Error().stack
-            });
-          }
-          return original.apply(this, args);
-        };
-      }
-      new MutationObserver(records => {
-        for (const record of records) {
-          window.__behaviorViewTrace.push({
-            mutation: true, className: target.className,
-            stack: "mutation observer"
-          });
-        }
-      }).observe(target, { attributes: true, attributeFilter: ["class"] });
-    });
+      // These browser-only visual checks intentionally bypass PIN authentication
+      // and use a synthetic, read-only data fixture. Put the shell in its normal
+      // post-login layout state before asserting that module screens are visible.
+      document.body.classList.remove("login-mode");
+      document.getElementById("loginView")?.classList.add("hidden");
 
-    await page.evaluate(() => {
       // Fix only the clock used for period-status rendering. CI may run after
       // 22:00 in Muscat; deriving periods from that wall clock can wrap periods
       // 7–8 past midnight and turn future lessons into false missed lessons.
@@ -1356,47 +1334,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/2");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
-    const behaviorPeriodDebugBefore = await page.evaluate(() => ({
-      pendingMode, pendingTargetClass, behaviorDirty,
-      currentPeriodCards: document.querySelectorAll("#periodButtonsGrid .pe-period-card.is-current").length,
-      behaviorViewHidden: document.getElementById("behaviorSessionView").classList.contains("hidden")
-    }));
-    console.log("BEHAVIOR_PERIOD_DEBUG_BEFORE", JSON.stringify(behaviorPeriodDebugBefore));
     await modal.locator(".pe-period-card.is-current").click();
-    await page.waitForTimeout(150);
-    const behaviorPeriodDebugAfter = await page.evaluate(() => ({
-      pendingMode, pendingTargetClass, behaviorDirty,
-      modalHidden: document.getElementById("selectPeriodModal").classList.contains("hidden"),
-      behaviorViewHidden: document.getElementById("behaviorSessionView").classList.contains("hidden"),
-      confirmVisible: !document.getElementById("customConfirmModal")?.classList.contains("hidden")
-    }));
-    console.log("BEHAVIOR_PERIOD_DEBUG_AFTER", JSON.stringify(behaviorPeriodDebugAfter));
-    await page.waitForTimeout(750);
-    console.log("BEHAVIOR_VIEW_CALL_TRACE", JSON.stringify(await page.evaluate(() => ({
-      trace: window.__behaviorViewTrace,
-      activeUser: activeUser?.name || null,
-      loginVisible: !document.getElementById("loginView").classList.contains("hidden"),
-      confirmModal: document.getElementById("customConfirmModal")?.className || "missing",
-      sessionClass: document.getElementById("behaviorSessionView").className,
-      ancestors: (() => {
-        const rows = [];
-        let node = document.getElementById("behaviorSessionView");
-        while (node) {
-          const style = getComputedStyle(node);
-          rows.push({
-            tag: node.tagName, id: node.id, className: typeof node.className === "string" ? node.className : "",
-            display: style.display, visibility: style.visibility,
-            rect: (() => { const r = node.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom}; })(),
-            offset: { width: node.offsetWidth, height: node.offsetHeight },
-            scroll: { width: node.scrollWidth, height: node.scrollHeight },
-            hidden: node.classList?.contains("hidden") || false
-          });
-          node = node.parentElement;
-        }
-        return rows;
-      })(),
-      firstChild: (() => { const node = document.getElementById("behaviorSessionView").firstElementChild; if(!node) return null; const r=node.getBoundingClientRect(); return {tag:node.tagName,className:node.className,rect:{width:r.width,height:r.height,top:r.top,bottom:r.bottom},display:getComputedStyle(node).display,visibility:getComputedStyle(node).visibility}; })()
-    }))));
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
     await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ltr")).toHaveText("9/2");
