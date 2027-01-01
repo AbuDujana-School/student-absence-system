@@ -210,7 +210,7 @@ Deno.test("admin-records-center grant enables schoolwide read-only student, atte
 });
 
 
-Deno.test("duty report reads require a manager grant or the teacher's own duty-report scope", () => {
+Deno.test("duty report reads and writes are limited to own pending submissions or a duty manager", () => {
   const unauthorizedCustom = {
     type: "custom" as const,
     name: "Custom Viewer",
@@ -227,11 +227,20 @@ Deno.test("duty report reads require a manager grant or the teacher's own duty-r
     name: "Custom Duty Manager",
     permissions: { dutyManagement: true },
   };
-  const row = { class_name: "12/1", reported_by: "Teacher A" };
+  const row = {
+    class_name: "12/1", reported_by: "Teacher A", status: "pending",
+    reviewed_by: null, reviewed_at: null,
+  };
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: {} };
 
   assertEquals(authorizeAppDataOperation(unauthorizedCustom, "duty_reports", "read", row), false);
   assertEquals(authorizeAppDataOperation(additionalWithoutDutyManagement, "duty_reports", "read", row), false);
   assertEquals(authorizeAppDataOperation(authorizedCustomManager, "duty_reports", "read", row), true);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", row), true);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", { ...row, reported_by: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", { ...row, status: "complete" }), false);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", { ...row, reviewed_by: "Manager" }), false);
+  assertEquals(authorizeAppDataOperation(authorizedCustomManager, "duty_reports", "write", row), true);
 });
 
 Deno.test("generic settings reads expose only duty configuration and custom categories", () => {
@@ -245,6 +254,18 @@ Deno.test("generic settings reads expose only duty configuration and custom cate
   }
   assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  const dutyManager = {
+    type: "admin" as const, adminScope: "additional" as const,
+    name: "Duty Manager", permissions: { dutyManagement: true },
+  };
+  const teacherManager = {
+    type: "custom" as const, name: "Teacher Directory Manager",
+    permissions: { teachers: true },
+  };
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "custom_categories", value: [] }), false);
+  assertEquals(authorizeAppDataOperation(teacherManager, "school_settings", "write", { key: "custom_categories", value: [] }), true);
+  assertEquals(authorizeAppDataOperation(teacherManager, "school_settings", "write", { key: "admin_pin", value: { hash: "secret" } }), false);
 });
 
 Deno.test("trusted teacher-directory scope exposes safe staff metadata without PIN verifiers", () => {
