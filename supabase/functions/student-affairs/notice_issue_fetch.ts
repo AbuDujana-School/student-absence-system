@@ -10,11 +10,6 @@ function limitError(year: number): Error {
 }
 
 /**
- * Read a year's rows for the authorized class set in one request when the
- * combined result is small. If the combined result exceeds the safe batch
- * window, retain the previous per-class limit behavior instead of truncating.
- */
-/**
  * Use one multi-year read when the complete selected history is small. Preserve
  * the existing 5,000-row ceiling for each class/year pair. If the combined
  * result is larger or exact-count metadata is incomplete, return null so the
@@ -100,6 +95,11 @@ export async function fetchNoticeRowsForRangeIfSmall(
   return rows;
 }
 
+/**
+ * Read a year's rows for the authorized class set in one request when the
+ * combined result is small. If the combined result exceeds the safe batch
+ * window, retain the previous per-class limit behavior instead of truncating.
+ */
 export async function fetchNoticeRowsForClasses(
   db: any,
   table: NoticeSourceTable,
