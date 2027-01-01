@@ -8469,7 +8469,10 @@ async function secureTeacherDirectoryUpsert(rows) {
       principal_name: name,
       principal_role: role,
       permissions,
-      ...(hasHash ? { pin_hash: row.pin_hash, pin_salt: row.pin_salt } : {}),
+      // Existing-account PIN changes use the dedicated immediate rotation
+      // actions. Never let an offline permission snapshot overwrite a newer
+      // server credential with a stale hash/salt pair.
+      ...(!current && hasHash ? { pin_hash: row.pin_hash, pin_salt: row.pin_salt } : {}),
     });
   }
 
