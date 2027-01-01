@@ -24,8 +24,8 @@ function functionBody(source, marker, endMarker) {
 
 test("a teacher carrying the Additional Admin marker cannot be treated as a full administrator",()=>{
  const helper=edge.slice(edge.indexOf("function hasFullAdministrativeAccess"),edge.indexOf("async function readAuthorizedAppSession",edge.indexOf("function hasFullAdministrativeAccess")));
- assert.match(helper,/value\\?\\.permissions\\?\\.additionalAdmin !== true/);
- assert.match(edge,/principal\\.permissions\\?\\.additionalAdmin !== true/);
+ assert.ok(helper.includes("value?.permissions?.additionalAdmin !== true"));
+ assert.ok(edge.includes("principal.permissions?.additionalAdmin !== true"));
 });
 
 test("teacher permission changes are committed by the authorized server before closing the editor", () => {
