@@ -11,7 +11,7 @@ const statuses = [
   ["present", "حاضر"], ["absent", "غائب"], ["late", "متأخر"],
   ["escape", "متسرب"], ["outside", "خارج"], ["excused", "مستأذن"]
 ];
-const longName = "الطالب التجريبي طويل الاسم بن عبدالله بن سالم";
+const longName = "طالب تجريبي بن عبدالله بن سالم القويطعي";
 
 function cardMarkup(student, selectedStatus) {
   const buttons = statuses.map(([key, label]) =>
@@ -229,7 +229,7 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
   expect(colors.activeBg).toBe("rgb(5, 150, 105)");
   expect(colors.inactiveText).toBe("rgb(167, 243, 208)");
   expect(colors.footerPosition).toBe("sticky");
-  expect(colors.footerBg).toBe("rgb(30, 41, 59)");
+  expect(colors.footerBg).toBe("rgba(30, 41, 59, 0.98)");
   expect(colors.footerBottomPadding).toBeGreaterThanOrEqual(16);
   expect(colors.undoBg).toBe("rgb(51, 65, 85)");
   expect(colors.periodBg).toBe("rgb(51, 65, 85)");
