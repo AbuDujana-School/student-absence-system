@@ -13,6 +13,7 @@ function mockDb(responses: Response[]) {
         select(columns: string, options?: unknown) { call.columns = columns; call.selectOptions = options; return query; },
         in(column: string, values: string[]) { call.in = { column, values }; return query; },
         eq(column: string, value: string) { call.eq = { column, value }; return query; },
+        gt(column: string, value: string) { call.gt = { column, value }; return query; },
         gte(column: string, value: string) { call.gte = { column, value }; return query; },
         lte(column: string, value: string) { call.lte = { column, value }; return query; },
         order(column: string, options: unknown) { call.orders.push({ column, options }); return query; },
@@ -95,8 +96,8 @@ Deno.test("notice reader falls back to per-class reads when the combined result 
   const secondClass = Array.from({ length: 20 }, (_, index) => ({ class_name: "9/2", record_key: `b-${index}` }));
   const db = mockDb([
     { data: Array.from({ length: 5000 }, () => ({ class_name: "9/1" })), error: null, count: 5001 },
-    { data: firstClass, error: null },
-    { data: secondClass, error: null },
+    { data: firstClass, error: null, count: firstClass.length },
+    { data: secondClass, error: null, count: secondClass.length },
   ]);
 
   const result = await fetchNoticeRowsForClasses(db, "behaviors", ["9/1", "9/2"], "2026-01-01", "2026-12-31", 2026);
@@ -111,8 +112,8 @@ Deno.test("notice reader refuses a class that reaches the old per-class cap afte
   const cappedRows = Array.from({ length: 5000 }, (_, index) => ({ class_name: "9/1", record_key: String(index) }));
   const db = mockDb([
     { data: Array.from({ length: 5000 }, () => ({ class_name: "9/1" })), error: null, count: 5001 },
-    { data: cappedRows, error: null },
-    { data: [], error: null },
+    { data: cappedRows, error: null, count: cappedRows.length },
+    { data: [], error: null, count: 0 },
   ]);
 
   await assertRejects(
@@ -128,8 +129,8 @@ Deno.test("notice reader falls back even below 5,000 when exact count metadata i
   const secondClass = [{ class_name: "9/2", record_key: "b-1" }];
   const db = mockDb([
     { data: Array.from({ length: 1000 }, () => ({ class_name: "9/1" })), error: null, count: null },
-    { data: firstClass, error: null },
-    { data: secondClass, error: null },
+    { data: firstClass, error: null, count: firstClass.length },
+    { data: secondClass, error: null, count: secondClass.length },
   ]);
 
   const result = await fetchNoticeRowsForClasses(db, "attendance", ["9/1", "9/2"], "2026-01-01", "2026-12-31", 2026);
@@ -216,4 +217,40 @@ Deno.test("notice range reader skips an empty class scope without querying", asy
   const db = mockDb([]);
   assertEquals(await fetchNoticeRowsForRangeIfSmall(db, "behaviors", [], "2000-01-01", "2027-01-01"), []);
   assertEquals(db.calls.length, 0);
+});
+
+
+Deno.test("notice reader paginates the per-class fallback and verifies the exact row count", async () => {
+  const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "k-" + String(index + 1).padStart(4, "0"),
+  }));
+  const secondPage = Array.from({ length: 500 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-21", record_key: "k-" + String(index + 1001).padStart(4, "0"),
+  }));
+  const db = mockDb([
+    { data: Array.from({ length: 5000 }, () => ({ class_name: "9/1" })), error: null, count: 5001 },
+    { data: firstPage, error: null, count: 1500 },
+    { data: secondPage, error: null },
+  ]);
+  const result = await fetchNoticeRowsForClasses(db, "behaviors", ["9/1"], "2026-01-01", "2026-12-31", 2026);
+  assertEquals(result.length, 1500);
+  assertEquals(db.calls.length, 3);
+  assertEquals(db.calls[1].limit, 1000);
+  assertEquals(db.calls[2].gt, { column: "record_key", value: "k-1000" });
+});
+
+Deno.test("notice reader fails closed if a fallback page ends before the exact count", async () => {
+  const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "k-" + String(index + 1).padStart(4, "0"),
+  }));
+  const db = mockDb([
+    { data: Array.from({ length: 5000 }, () => ({ class_name: "9/1" })), error: null, count: 5001 },
+    { data: firstPage, error: null, count: 1500 },
+    { data: [], error: null },
+  ]);
+  await assertRejects(
+    () => fetchNoticeRowsForClasses(db, "behaviors", ["9/1"], "2026-01-01", "2026-12-31", 2026),
+    Error,
+    "انتهت صفحات القراءة قبل العدد الدقيق",
+  );
 });
