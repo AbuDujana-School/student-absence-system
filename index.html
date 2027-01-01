@@ -11699,6 +11699,11 @@ function initSchoolLoginPad(){
  const keyboardScreenQuery=window.matchMedia("(max-width: 900px), (max-height: 600px), (pointer: coarse)");
  const clearKeyboardMode=()=>{
   view.classList.remove("login-keyboard-open");
+  const content=view.querySelector(".login-content");
+  if(content){
+   content.style.removeProperty("padding-top");
+   content.style.removeProperty("padding-bottom");
+  }
   const group=view.querySelector(".login-center-group");
   if(group)group.style.removeProperty("transform");
  };
@@ -11733,6 +11738,11 @@ function initSchoolLoginPad(){
   );
   const threshold=Math.max(100,keyboardBaseline.referenceHeight*.15);
   if(heightLoss>=threshold){
+   const content=view.querySelector(".login-content");
+   if(content){
+    content.style.setProperty("padding-top",keyboardBaseline.paddingTop,"important");
+    content.style.setProperty("padding-bottom",keyboardBaseline.paddingBottom,"important");
+   }
    if(!view.classList.contains("login-keyboard-open"))view.classList.add("login-keyboard-open");
    stabilizeLoginHeader();
   }else{
@@ -11752,12 +11762,16 @@ function initSchoolLoginPad(){
   const visualHeight=visualViewport?.height||layoutHeight;
   const group=view.querySelector(".login-center-group");
   const groupStyle=group?window.getComputedStyle(group):null;
+  const content=view.querySelector(".login-content");
+  const contentStyle=content?window.getComputedStyle(content):null;
   keyboardBaseline={
    width:window.innerWidth||0,
    layoutHeight,
    visualHeight,
    referenceHeight:Math.max(layoutHeight,visualHeight),
    headerTop:group?group.getBoundingClientRect().top+(window.scrollY||0):0,
+   paddingTop:contentStyle?.paddingTop||"0px",
+   paddingBottom:contentStyle?.paddingBottom||"0px",
    transform:groupStyle?.transform||"none"
   };
   scheduleKeyboardSync();
