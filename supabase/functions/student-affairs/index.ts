@@ -1281,6 +1281,33 @@ async function handle(req: Request) {
       return reply(500, { error: "تعذر حفظ البيانات المطلوبة حالياً." });
     }
   }
+
+  if (body?.action === "admin_update_admin_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal || !isGeneralAdminPrincipal(principal) ||
+          principal.name !== "مدير النظام العام") {
+        return reply(403, { error: "تحديث رمز مدير النظام متاح لمدير النظام العام فقط." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات تحقق رمز المدير غير صالحة." });
+      }
+      const { error } = await db.from("school_settings").upsert({
+        key: "admin_pin",
+        value: { hash: pinHash, salt: pinSalt },
+      }, { onConflict: "key" });
+      if (error) throw error;
+      return reply(200, { ok: true });
+    } catch (error) {
+      console.error("Secure administrator PIN update failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر حفظ رمز مدير النظام عبر الجلسة الآمنة." });
+    }
+  }
+
   if (body?.action === "admin_save_student_roster") {
     try {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
