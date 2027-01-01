@@ -53,50 +53,96 @@ function fixtureHtml(dark = false) {
   </main></body></html>`;
 }
 
-test("attendance cards and all six status controls remain one-line without horizontal overflow at every target viewport", async ({ browser }) => {
+test("attendance cards keep the full name row and six readable one-line status controls at every target viewport", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.setContent(fixtureHtml(false));
   for (const width of [320, 360, 375, 390, 414, 430, 768]) {
     await page.setViewportSize({ width, height: 844 });
     const result = await page.evaluate(() => {
       const screen = document.getElementById("attendanceView");
-      const rows = [...document.querySelectorAll("#studentsListContainer .student-row")];
-      const names = rows.map(row => {
+      const list = document.getElementById("studentsListContainer");
+      const rows = [...list.querySelectorAll(".student-row")];
+      const cards = rows.map(row => {
+        const card = row.getBoundingClientRect();
         const capsule = row.querySelector(".att-name-capsule");
         const name = capsule.querySelector("h2");
+        const nameRect = name.getBoundingClientRect();
+        const statusRow = row.querySelector(".att-status-row");
+        const statusRect = statusRow.getBoundingClientRect();
+        const buttons = [...statusRow.querySelectorAll(".att-status-btn")].map(button => {
+          const rect = button.getBoundingClientRect();
+          const style = getComputedStyle(button);
+          return {
+            top: rect.top,
+            bottom: rect.bottom,
+            height: rect.height,
+            width: rect.width,
+            textFits: button.scrollWidth <= button.clientWidth + 1,
+            whiteSpace: style.whiteSpace,
+            fontSize: parseFloat(style.fontSize),
+            fontWeight: Number(style.fontWeight),
+            background: style.backgroundColor,
+            color: style.color
+          };
+        });
+        const style = getComputedStyle(row);
         return {
-          width: capsule.getBoundingClientRect().width,
-          height: capsule.getBoundingClientRect().height,
-          lineHeight: parseFloat(getComputedStyle(name).lineHeight),
-          whiteSpace: getComputedStyle(name).whiteSpace,
-          fontWeight: Number(getComputedStyle(name).fontWeight),
-          textFits: name.scrollWidth <= name.clientWidth + 1
+          height: card.height,
+          flexShrink: style.flexShrink,
+          minHeight: parseFloat(style.minHeight),
+          background: style.backgroundColor,
+          accent: getComputedStyle(row).borderRightColor,
+          name: {
+            width: nameRect.width,
+            height: nameRect.height,
+            bottom: nameRect.bottom,
+            lineHeight: parseFloat(getComputedStyle(name).lineHeight),
+            whiteSpace: getComputedStyle(name).whiteSpace,
+            fontSize: parseFloat(getComputedStyle(name).fontSize),
+            fontWeight: Number(getComputedStyle(name).fontWeight),
+            textFits: name.scrollWidth <= name.clientWidth + 1
+          },
+          status: { top: statusRect.top, bottom: statusRect.bottom, height: statusRect.height },
+          buttons
         };
       });
-      const buttons = rows.map(row => [...row.querySelectorAll(".att-status-btn")].map(button => ({
-        top: button.getBoundingClientRect().top,
-        width: button.getBoundingClientRect().width,
-        textFits: button.scrollWidth <= button.clientWidth + 1,
-        whiteSpace: getComputedStyle(button).whiteSpace,
-        fontSize: parseFloat(getComputedStyle(button).fontSize),
-        fontWeight: Number(getComputedStyle(button).fontWeight)
-      })));
       return {
         viewport: document.documentElement.clientWidth,
         document: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
         screen: screen.getBoundingClientRect().width,
         screenOverflowX: getComputedStyle(screen).overflowX,
-        names,
-        buttons,
-        cards: rows.map(row => row.getBoundingClientRect().height)
+        list: { clientHeight: list.clientHeight, scrollHeight: list.scrollHeight, overflowY: getComputedStyle(list).overflowY },
+        cards
       };
     });
     expect(result.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(result.viewport + 1);
     expect(result.screenOverflowX, "attendance screen must contain horizontal overflow").toBe("hidden");
-    expect(result.names.every(name => name.whiteSpace === "nowrap" && name.fontWeight >= 800 && name.textFits), `long student names must fit one line at ${width}px: ${JSON.stringify(result.names)}`).toBeTruthy();
-    expect(result.names.every(name => Math.abs(name.width - result.names[0].width) < 1), "name capsules must have one common width").toBeTruthy();
-    expect(result.buttons.every(row => row.length === 6 && row.every(button => Math.abs(button.top - row[0].top) < 1 && button.whiteSpace === "nowrap" && button.fontWeight >= 800 && button.fontSize >= (width <= 360 ? 10 : 10.5) && button.textFits)), `six status buttons must fit one row at ${width}px with the required font size`).toBeTruthy();
-    expect(result.cards.every(height => Math.abs(height - result.cards[0]) < 1), "all student cards must have a common height").toBeTruthy();
+    expect(result.list.overflowY).toBe("auto");
+    expect(result.list.scrollHeight, "the student list must scroll rather than compress its cards").toBeGreaterThan(result.list.clientHeight);
+    expect(result.cards.length).toBe(6);
+    expect(result.cards.every(card => card.flexShrink === "0" && card.height >= 98), `student cards must not shrink vertically at ${width}px: ${JSON.stringify(result.cards.map(card => ({height:card.height,flexShrink:card.flexShrink}))) }`).toBeTruthy();
+    expect(result.cards.every(card =>
+      card.name.whiteSpace === "nowrap" &&
+      card.name.fontWeight >= 800 &&
+      card.name.textFits &&
+      card.name.bottom < card.status.top &&
+      card.status.bottom <= card.height + (card.name.bottom - card.name.height) + 70
+    ), `every full student name must remain on one visible line above the status row at ${width}px`).toBeTruthy();
+    expect(result.cards.every(card => card.status.height >= 36 && card.buttons.length === 6 &&
+      card.buttons.every(button =>
+        Math.abs(button.top - card.buttons[0].top) < 1 &&
+        button.height >= 35 &&
+        button.whiteSpace === "nowrap" &&
+        button.fontWeight >= 800 &&
+        button.fontSize >= (width <= 360 ? 10 : 10.5) &&
+        button.textFits
+      )
+    ), `six status controls must remain readable in exactly one row at ${width}px`).toBeTruthy();
+
+    const cardBackgrounds = new Set(result.cards.map(card => card.background));
+    const statusAccents = new Set(result.cards.map(card => card.accent));
+    expect(cardBackgrounds.size).toBe(6, "each selected status must visibly tint its whole card");
+    expect(statusAccents.size).toBe(6, "each selected status must keep its own side accent");
   }
   await page.close();
 });
