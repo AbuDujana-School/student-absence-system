@@ -397,4 +397,16 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   assert.match(promptRenderer, /inputmode=\\"\\$\\{inputMode\\}\\"/);
   assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputType/);
   assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputMode/);
+
+  const dutyTodayStart = source.indexOf("function renderDutyTodayRecords()");
+  const dutyTodayEnd = source.indexOf("function initDutyAdminPanel()", dutyTodayStart);
+  assert.ok(dutyTodayStart >= 0 && dutyTodayEnd > dutyTodayStart, "could not isolate duty today renderer");
+  const dutyToday = source.slice(dutyTodayStart, dutyTodayEnd);
+  assert.match(dutyToday, /ح\\$\\{escapeHtml\\(String\\(r\\.period \\?\\? '—'\\)\\)\\}/);
+
+  const dutyReviewStart = source.indexOf("function renderDutyAdminReview()");
+  const dutyReviewEnd = source.indexOf("async function updateDutyRecordStatus(", dutyReviewStart);
+  assert.ok(dutyReviewStart >= 0 && dutyReviewEnd > dutyReviewStart, "could not isolate duty review renderer");
+  const dutyReview = source.slice(dutyReviewStart, dutyReviewEnd);
+  assert.match(dutyReview, /ح\\$\\{escapeHtml\\(String\\(r\\.period \\?\\? '—'\\)\\)\\}/);
 });
