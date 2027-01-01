@@ -141,21 +141,47 @@ for (const viewport of viewports) {
         fullPage: true
       });
 
+      const initialHeaderTop = await page.locator(".login-center-group").evaluate(group =>
+        group.getBoundingClientRect().top + window.scrollY
+      );
+      const initialContentPaddingTop = await page.locator(".login-content").evaluate(content =>
+        getComputedStyle(content).paddingTop
+      );
+
       await input.tap();
       await expect(input).toBeFocused();
-      await expect(page.locator("#loginView")).toHaveClass(/login-keyboard-open/);
+      const focusedLayout = await page.evaluate(() => ({
+        headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
+        contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop
+      }));
+      expect(Math.abs(focusedLayout.headerTop - initialHeaderTop)).toBeLessThan(2);
+      expect(focusedLayout.contentPaddingTop).toBe(initialContentPaddingTop);
 
-      // Approximate the visible viewport after the native keyboard consumes space.
-      await page.setViewportSize({ width: viewport.width, height: Math.min(viewport.height, 430) });
+      // Approximate the native keyboard by reducing the available viewport.
+      await page.setViewportSize({ width: viewport.width, height: Math.max(170, viewport.height - 220) });
+      await expect(page.locator("#loginView")).toHaveClass(/login-keyboard-open/);
       const keyboardLayout = await page.evaluate(() => ({
         footerDisplay: getComputedStyle(document.querySelector(".login-footer")).display,
+        footerVisibility: getComputedStyle(document.querySelector(".login-footer")).visibility,
         contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop,
+        headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
         formBottom: document.querySelector("#schoolLoginForm").getBoundingClientRect().bottom,
-        viewportHeight: window.innerHeight,
         documentHeight: document.documentElement.scrollHeight
       }));
-      expect(keyboardLayout.footerDisplay).toBe("none");
+      expect(keyboardLayout.footerDisplay).toBe("flex");
+      expect(keyboardLayout.footerVisibility).toBe("hidden");
+      expect(keyboardLayout.contentPaddingTop).toBe(initialContentPaddingTop);
+      expect(Math.abs(keyboardLayout.headerTop - initialHeaderTop)).toBeLessThan(2);
       expect(keyboardLayout.formBottom).toBeLessThanOrEqual(keyboardLayout.documentHeight + 1);
+
+      // iOS can dismiss the keyboard while the PIN field remains focused.
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(input).toBeFocused();
+      await expect(page.locator("#loginView")).not.toHaveClass(/login-keyboard-open/);
+      const restoredHeaderTop = await page.locator(".login-center-group").evaluate(group =>
+        group.getBoundingClientRect().top + window.scrollY
+      );
+      expect(Math.abs(restoredHeaderTop - initialHeaderTop)).toBeLessThan(2);
       await input.scrollIntoViewIfNeeded();
       await page.keyboard.type("01234");
       await expect(input).toHaveValue("01234");

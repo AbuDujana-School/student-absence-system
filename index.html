@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2027-01-01-login-refined-layout-1">
+<meta name="app-build" content="2027-01-01-login-keyboard-stability-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -4814,15 +4814,8 @@ body.login-mode>main{display:flex!important;flex-direction:column!important;alig
 #loginView.school-login.login-screen .login-footer-rule{max-width:170px!important;margin:0 auto!important}
 #loginView.school-login.login-screen .login-footer p{display:block!important;width:100%!important;margin:0!important;padding:0!important;color:#0C2640!important;font-family:'Tajawal',Tahoma,Arial,sans-serif!important;font-size:14px!important;font-weight:800!important;line-height:1.5!important;text-align:center!important;text-shadow:0 1px 4px rgba(255,253,248,.75)!important}
 #loginView.school-login.login-screen.hidden,#loginView.school-login.login-screen[hidden]{display:none!important}
-#loginView.school-login.login-keyboard-open .login-content{padding-top:max(16px,env(safe-area-inset-top))!important;padding-bottom:max(20px,env(safe-area-inset-bottom))!important}
-#loginView.school-login.login-keyboard-open .login-center-group{gap:8px!important}
-#loginView.school-login.login-keyboard-open .login-logo-halo{margin-bottom:6px!important}
-#loginView.school-login.login-keyboard-open .login-school-name{margin-top:4px!important}
-#loginView.school-login.login-keyboard-open .login-grade-badge{margin-top:4px!important}
-#loginView.school-login.login-keyboard-open .login-gold-rule{margin-top:5px!important}
-#loginView.school-login.login-keyboard-open .login-tagline{margin-top:4px!important;font-size:14px!important}
-#loginView.school-login.login-keyboard-open .login-footer{display:none!important}
-@media(max-height:700px){#loginView.school-login.login-screen .login-center-group{gap:10px!important;transform:translateY(-24px)!important}#loginView.school-login.login-screen .login-footer{transform:translateY(-24px)!important}}
+#loginView.school-login.login-keyboard-open .login-footer{visibility:hidden!important}
+ @media(max-height:700px){#loginView.school-login.login-screen .login-center-group{gap:10px!important;transform:translateY(-24px)!important}#loginView.school-login.login-screen .login-footer{transform:translateY(-24px)!important}}
 @media(max-width:360px){#loginView.school-login.login-screen .login-school-name{font-size:18px!important}}
 @media(min-width:768px){#loginView.school-login.login-screen .login-content{max-width:420px!important}}
 @media(orientation:landscape) and (max-height:600px) and (max-width:900px){#loginView.school-login.login-screen .login-content{padding:12px 28px 12px!important}#loginView.school-login.login-screen .login-center-group{gap:6px!important;transform:none!important}#loginView.school-login.login-screen .login-logo-halo{width:clamp(72px,18vw,84px)!important;height:clamp(72px,18vw,84px)!important;margin-bottom:4px!important}#loginView.school-login.login-screen .login-country{font-size:12px!important}#loginView.school-login.login-screen .login-ministry{font-size:11px!important;margin-top:1px!important}#loginView.school-login.login-screen .login-school-name{font-size:clamp(16px,3vw,18px)!important;margin-top:4px!important}#loginView.school-login.login-screen .login-grade-badge{margin-top:3px!important;padding:3px 10px!important;font-size:10px!important}#loginView.school-login.login-screen .login-gold-rule{margin-top:3px!important}#loginView.school-login.login-screen .login-tagline{font-size:12px!important;margin-top:3px!important}#loginView.school-login.login-screen .login-form-box{gap:12px!important;padding:10px!important}#loginView.school-login.login-screen .login-pin-input,#loginView.school-login.login-screen .login-submit-btn{height:52px!important;min-height:52px!important;max-height:52px!important}#loginView.school-login.login-screen .login-footer{transform:none!important}#loginView.school-login.login-screen .login-footer p{font-size:11px!important}}@media(prefers-reduced-motion:reduce){#loginView.school-login.login-screen .login-submit-btn:after,#loginView.school-login.login-screen .login-spinner{animation:none!important}#loginView.school-login.login-screen .login-submit-btn,#loginView.school-login.login-screen .login-pin-input{transition:none!important}}
@@ -11698,19 +11691,132 @@ function initSchoolLoginPad(){
   setSchoolLoginPin((input.value||"")+pasted);
   document.getElementById("loginError")?.classList.add("hidden");
  });
- // On touch devices the iOS software keyboard can cover the submit button.
- // Move the complete native form upward while the PIN field is focused.
- input.addEventListener("focus",()=>{
-  if(window.matchMedia("(max-width: 900px), (max-height: 600px)").matches){
-   view.classList.add("login-keyboard-open");
+ // Detect the software keyboard from viewport changes, not focus alone.
+ // Capture the pre-focus layout so iOS can be stabilized even if its viewport
+ // begins resizing just before dispatching the input focus event.
+ const visualViewport=window.visualViewport||null;
+ const keyboardScreenQuery=window.matchMedia("(max-width: 900px), (max-height: 600px), (pointer: coarse)");
+ const captureKeyboardBaseline=()=>{
+  const layoutHeight=window.innerHeight||0;
+  const visualHeight=visualViewport?.height||layoutHeight;
+  const group=view.querySelector(".login-center-group");
+  const groupStyle=group?window.getComputedStyle(group):null;
+  const content=view.querySelector(".login-content");
+  const contentStyle=content?window.getComputedStyle(content):null;
+  return {
+   width:window.innerWidth||0,
+   layoutHeight,
+   visualHeight,
+   referenceHeight:Math.max(layoutHeight,visualHeight),
+   headerTop:group?group.getBoundingClientRect().top+(window.scrollY||0):0,
+   paddingTop:contentStyle?.paddingTop||"0px",
+   paddingBottom:contentStyle?.paddingBottom||"0px",
+   transform:groupStyle?.transform||"none"
+  };
+ };
+ let keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+ let keyboardSyncFrame=0;
+ const clearKeyboardMode=()=>{
+  view.classList.remove("login-keyboard-open");
+  const content=view.querySelector(".login-content");
+  if(content){
+   content.style.removeProperty("padding-top");
+   content.style.removeProperty("padding-bottom");
   }
+  const group=view.querySelector(".login-center-group");
+  if(group)group.style.removeProperty("transform");
+ };
+ const stabilizeLoginHeader=()=>{
+  const group=view.querySelector(".login-center-group");
+  if(!group||!keyboardBaseline)return;
+  // Re-measure without the previous correction so offsets never accumulate.
+  group.style.setProperty("transform",keyboardBaseline.transform,"important");
+  const currentTop=group.getBoundingClientRect().top+(window.scrollY||0);
+  const offset=keyboardBaseline.headerTop-currentTop;
+  const baseTransform=keyboardBaseline.transform==="none"?"":keyboardBaseline.transform;
+  const stableTransform=(Math.abs(offset)>.5?"translateY("+offset.toFixed(2)+"px) ":"")+baseTransform;
+  group.style.setProperty("transform",stableTransform.trim()||"none","important");
+ };
+ const syncKeyboardMode=()=>{
+  keyboardSyncFrame=0;
+  if(!keyboardBaseline||document.activeElement!==input){
+   clearKeyboardMode();
+   return;
+  }
+  // A rotation or major width change is not a keyboard opening.
+  if(Math.abs((window.innerWidth||0)-keyboardBaseline.width)>80){
+   keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+   clearKeyboardMode();
+   return;
+  }
+  const layoutHeight=window.innerHeight||keyboardBaseline.layoutHeight;
+  const visualHeight=visualViewport?.height||layoutHeight;
+  const heightLoss=Math.max(
+   keyboardBaseline.layoutHeight-layoutHeight,
+   keyboardBaseline.visualHeight-visualHeight
+  );
+  const threshold=Math.max(100,keyboardBaseline.referenceHeight*.15);
+  if(heightLoss>=threshold){
+   const content=view.querySelector(".login-content");
+   if(content){
+    content.style.setProperty("padding-top",keyboardBaseline.paddingTop,"important");
+    content.style.setProperty("padding-bottom",keyboardBaseline.paddingBottom,"important");
+   }
+   if(!view.classList.contains("login-keyboard-open"))view.classList.add("login-keyboard-open");
+   stabilizeLoginHeader();
+  }else{
+   const wasOpen=view.classList.contains("login-keyboard-open");
+   clearKeyboardMode();
+   // When the keyboard closes without blur, establish a fresh baseline for
+   // the next opening while preserving the active PIN field.
+   if(wasOpen)keyboardBaseline=captureKeyboardBaseline();
+  }
+ };
+ const scheduleKeyboardSync=()=>{
+  if(keyboardSyncFrame)return;
+  keyboardSyncFrame=window.requestAnimationFrame(syncKeyboardMode);
+ };
+ const refreshBaselineBeforeFocus=()=>{
+  if(keyboardScreenQuery.matches&&!view.classList.contains("login-keyboard-open")){
+   keyboardBaseline=captureKeyboardBaseline();
+  }
+ };
+ input.addEventListener("pointerdown",refreshBaselineBeforeFocus,{passive:true});
+ input.addEventListener("touchstart",refreshBaselineBeforeFocus,{passive:true});
+ window.addEventListener("resize",()=>{
+  if(document.activeElement===input){
+   scheduleKeyboardSync();
+  }else if(!keyboardBaseline||Math.abs((window.innerWidth||0)-keyboardBaseline.width)>80){
+   keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+  }
+ },{passive:true});
+ visualViewport?.addEventListener("resize",()=>{
+  if(document.activeElement===input)scheduleKeyboardSync();
+ },{passive:true});
+ visualViewport?.addEventListener("scroll",()=>{
+  if(document.activeElement===input)scheduleKeyboardSync();
+ },{passive:true});
+ // Re-capture after web fonts settle, but never overwrite an active keyboard baseline.
+ if(document.fonts?.ready){
+  document.fonts.ready.then(()=>{
+   if(document.activeElement!==input&&!view.classList.contains("login-keyboard-open")){
+    keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+   }
+  }).catch(()=>{});
+ }
+ input.addEventListener("focus",()=>{
+  if(!keyboardScreenQuery.matches)return;
+  if(!keyboardBaseline)keyboardBaseline=captureKeyboardBaseline();
+  scheduleKeyboardSync();
  });
  input.addEventListener("blur",()=>{
-  // Keep the raised form in place long enough for Safari to dispatch the
-  // submit button's click after the PIN field loses focus.
+  // Retain the raised form long enough for Safari to dispatch the submit tap.
   window.setTimeout(()=>{
-   if(document.activeElement!==input&&!form.matches(":focus-within")){
-    view.classList.remove("login-keyboard-open");
+   if(document.activeElement!==input){
+    clearKeyboardMode();
+    keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+   }else{
+    scheduleKeyboardSync();
    }
   },700);
  });
@@ -17272,7 +17378,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20270101-login-refined-layout-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20270101-login-keyboard-stability-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;

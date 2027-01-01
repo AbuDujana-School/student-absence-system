@@ -3,6 +3,13 @@ const { readFileSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const loginInitializerStart = source.indexOf("function initSchoolLoginPad()");
+const loginInitializerEnd = source.indexOf("async function handleUserLogin(e)", loginInitializerStart);
+if (loginInitializerStart < 0 || loginInitializerEnd <= loginInitializerStart) {
+  throw new Error("The production PIN login initializer is missing.");
+}
+const loginInitializer = source.slice(loginInitializerStart, loginInitializerEnd);
+
 const artworkDataUri = "data:image/webp;base64," + readFileSync(path.join(__dirname, "..", "assets", "Code_Generated_Image.webp")).toString("base64");
 const logoDataUri = "data:image/png;base64," + readFileSync(path.join(__dirname, "..", "icons", "icon-192.png")).toString("base64");
 
@@ -202,6 +209,56 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test("mobile Chromium keeps the Omani school identity fixed as the PIN keyboard opens and closes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(fixture, { waitUntil: "domcontentloaded" });
+  await page.addScriptTag({ content:
+    "window.schoolLoginInputBound=false;" +
+    "window.schoolLoginPinCode='';" +
+    "window.SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
+    "window.normalizeAppPinDigits=value=>String(value||'');" +
+    "window.setSchoolLoginPin=value=>{document.getElementById('schoolLoginPinInput').value=String(value||'');};" +
+    "window.initSchoolLoginLogoFallbacks=function(){};" +
+    loginInitializer +
+    "window.initSchoolLoginPad();"
+  });
+
+  const input = page.locator("#schoolLoginPinInput");
+  const view = page.locator("#loginView");
+  const initialHeaderTop = await page.locator(".login-center-group").evaluate(group =>
+    group.getBoundingClientRect().top + window.scrollY
+  );
+  const initialContentPaddingTop = await page.locator(".login-content").evaluate(content =>
+    getComputedStyle(content).paddingTop
+  );
+
+  await input.focus();
+  await expect(input).toBeFocused();
+  await expect(view).not.toHaveClass(/login-keyboard-open/);
+
+  await page.setViewportSize({ width: 390, height: 430 });
+  await expect(view).toHaveClass(/login-keyboard-open/);
+  const keyboardMetrics = await page.evaluate(() => ({
+    headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
+    contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop,
+    footerDisplay: getComputedStyle(document.querySelector(".login-footer")).display,
+    footerVisibility: getComputedStyle(document.querySelector(".login-footer")).visibility
+  }));
+  expect(Math.abs(keyboardMetrics.headerTop - initialHeaderTop)).toBeLessThan(2);
+  expect(keyboardMetrics.contentPaddingTop).toBe(initialContentPaddingTop);
+  expect(keyboardMetrics.footerDisplay).toBe("flex");
+  expect(keyboardMetrics.footerVisibility).toBe("hidden");
+
+  // Close the keyboard without blurring the still-active PIN field.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(input).toBeFocused();
+  await expect(view).not.toHaveClass(/login-keyboard-open/);
+  const restoredHeaderTop = await page.locator(".login-center-group").evaluate(group =>
+    group.getBoundingClientRect().top + window.scrollY
+  );
+  expect(Math.abs(restoredHeaderTop - initialHeaderTop)).toBeLessThan(2);
+});
 
 test("successful authentication hides the original login artwork before showing the dashboard", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
