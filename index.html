@@ -8386,6 +8386,7 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "attendance",
   "behaviors",
   "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
@@ -8393,6 +8394,7 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   attendance: "record_key",
   behaviors: "record_key",
   school_settings: "key",
+  duty_reports: "id",
 };
 const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
@@ -8426,27 +8428,69 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 }
 
 function shouldUseAppDataGatewayForTable(table) {
-  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
-  // The deployed writer currently grants school-setting changes to the general
-  // administrator only. Preserve the existing delegated-admin UI paths until
-  // the production function has a separately reviewed permission update.
-  if (table === "school_settings") {
-    return activeUser?.type === "admin" &&
-      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
+  return APP_DATA_GATEWAY_WRITE_TABLES.has(table);
+}
+
+async function syncBeneficiaryDirectoryRows(rows, knownDirectory = null) {
+  if (!Array.isArray(rows) || rows.length === 0) return { saved_count: 0 };
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل مزامنة حسابات المستفيدين.");
+
+  const directory = Array.isArray(knownDirectory)
+    ? knownDirectory
+    : await fetchAllPaginated("teachers", "name,role,permissions", 500);
+  const currentByName = new Map((directory || []).map(row => [String(row.name || ""), row]));
+  const names = new Set();
+
+  for (const row of rows) {
+    const name = typeof row?.name === "string" ? row.name.trim() : "";
+    const role = row?.role;
+    if (!name || name.length > 200 || !["teacher", "custom"].includes(role) || names.has(name)) {
+      throw new Error("تعذر مزامنة حساب المستفيد: الاسم أو نوع الحساب غير صالح أو مكرر.");
+    }
+    names.add(name);
+    if (!row.permissions || typeof row.permissions !== "object" || Array.isArray(row.permissions)) {
+      throw new Error("تعذر مزامنة حساب المستفيد: بيانات الصلاحيات غير صالحة.");
+    }
+
+    const current = currentByName.get(name);
+    if (current && String(current.role || "teacher") !== role) {
+      throw new Error("تغير نوع حساب "+name+" على الخادم؛ حدّث دليل الحسابات قبل إعادة المحاولة.");
+    }
+    const hasHash = typeof row.pin_hash === "string" && row.pin_hash.trim() !== "";
+    const hasSalt = typeof row.pin_salt === "string" && row.pin_salt.trim() !== "";
+    if (hasHash !== hasSalt || (!current && !hasHash)) {
+      throw new Error("تعذر مزامنة حساب "+name+" لأن متحقق PIN غير مكتمل؛ لم يُغيّر الخادم أي رقم سري.");
+    }
+    const action = current ? "admin_update_beneficiary" : "admin_create_beneficiary";
+    const payload = {
+      action,
+      principal_name: name,
+      principal_role: role,
+      permissions: row.permissions,
+      ...(hasHash ? { pin_hash: row.pin_hash, pin_salt: row.pin_salt } : {}),
+    };
+    const result = await appAuthRequest(payload, token);
+    if (result?.ok !== true) {
+      throw new Error(result?.error || "لم يؤكد الخادم حفظ حساب "+name+".");
+    }
   }
-  return true;
+  return { saved_count: rows.length };
 }
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
+  if (table === "teachers") {
+    await syncBeneficiaryDirectoryRows(rows);
+    return;
+  }
   if (table === "school_settings" &&
       rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))) {
     throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر مزامنة البيانات العامة.");
   }
-  // The allowlisted roster/record tables and general-admin non-credential
-  // settings use the authenticated app-session gateway. Delegated settings
-  // keep their existing path until their server permissions are migrated.
-  // A failed gateway request is never retried through the public anon REST endpoint.
+  // Every school-table write uses the authenticated app-session gateway.
+  // Teacher credentials use the dedicated beneficiary workflow; a denied
+  // gateway action is never retried through the public anon REST endpoint.
   const useGateway = shouldUseAppDataGatewayForTable(table);
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -10507,7 +10551,8 @@ async function saveSystemDataToCloud(options = {}) {
       if (rows.length) {
         // Preserve the two permissions managed by Student Affairs using only
         // the authenticated teacher-metadata gateway; never read teachers via REST.
-        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,role,permissions');
+        const serverByName = new Map((serverTeachers || []).map(row => [row.name, row]));
         const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
         if (!canReadTeacherDirectory(activeUser)) {
           const editsOutsideOwnAccount = rows.some(row => row.name !== activeUser?.name);
@@ -10520,7 +10565,7 @@ async function saveSystemDataToCloud(options = {}) {
           const serverPermissions = serverPermissionsByName.get(row.name);
           if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
         }
-        await robustUpsert('teachers', rows, 'name', 100);
+        await syncBeneficiaryDirectoryRows(rows, serverTeachers);
       }
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
     }
@@ -10553,11 +10598,15 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error('يلزم تسجيل الدخول الآمن لحفظ رمز مدير النظام.');
+        const result = await appAuthRequest({
+          action: 'admin_update_admin_pin',
+          pin_hash: syncSnapshotDb.adminPin.hash,
+          pin_salt: syncSnapshotDb.adminPin.salt
+        }, token);
+        if (result?.ok !== true) throw new Error(result?.error || 'لم يؤكد الخادم حفظ رمز مدير النظام.');
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
