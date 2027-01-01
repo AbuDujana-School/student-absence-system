@@ -87,3 +87,26 @@ jobs:
             exit 1
           fi
           echo "Synthetic unknown app session rejected with HTTP 401."
+
+      - name: Verify the pg_net schema is not exposed by the production Data API
+        shell: bash
+        env:
+          SUPABASE_URL: https://ylsocrvwqibptuwfzbke.supabase.co
+        run: |
+          set -euo pipefail
+          endpoint="$SUPABASE_URL/rest/v1/"
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --request GET "$endpoint" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header 'Accept: application/openapi+json' \
+            --header 'Accept-Profile: net')"
+          if [[ "$status" == "406" ]] && grep -q 'PGRST106' "$body"; then
+            echo "The net schema is not exposed through the production PostgREST Data API."
+          elif [[ "$status" == "200" ]]; then
+            echo "The net schema appears exposed through PostgREST; inspect the stored response before changing grants."
+            exit 1
+          else
+            echo "Could not conclusively determine net schema exposure (HTTP $status)."
+            exit 1
+          fi
