@@ -175,3 +175,53 @@ test("offline login still authenticates with the entered PIN and preserves local
   assert.match(login, /await finalizeLoginState\(\)/);
   assert.doesNotMatch(login, /createSignedSession|deriveSessionSecret/);
 });
+
+
+test("temporary admin authentication cannot be forged through sessionStorage", () => {
+  const adminStart = html.indexOf("function isAdminAuthorized() {");
+  assert.ok(adminStart >= 0);
+  const adminEnd = html.indexOf("\n}", adminStart);
+  assert.ok(adminEnd > adminStart);
+  const adminFunction = html.slice(adminStart, adminEnd + 2);
+
+  const grantStart = html.indexOf("function grantTemporaryAdminAuth() {");
+  assert.ok(grantStart >= 0);
+  const grantEnd = html.indexOf("\n}", grantStart);
+  assert.ok(grantEnd > grantStart);
+  const grantFunction = html.slice(grantStart, grantEnd + 2);
+
+  const logout = section("function clearSession() {", "function isGeneralAdminUser(");
+  const discard = section("function discardBrowserOnlySession() {", "function clearSession() {");
+
+  assert.match(html, /let temporaryAdminAuthUntil = 0/);
+  assert.match(adminFunction, /temporaryAdminAuthUntil > Date\.now\(\)/);
+  assert.doesNotMatch(adminFunction, /sessionStorage|getItem|setItem/);
+  assert.match(grantFunction, /temporaryAdminAuthUntil = Date\.now\(\) \+ ADMIN_AUTH_TTL_MS/);
+  assert.doesNotMatch(grantFunction, /sessionStorage\.setItem/);
+  assert.match(grantFunction, /sessionStorage\.removeItem\(['"]abuDujana_adminAuthUntil['"]\)/);
+  assert.match(logout, /temporaryAdminAuthUntil = 0/);
+  assert.match(discard, /removeItem\(['"]abuDujana_adminAuthUntil['"]\)/);
+
+  let now = 1000;
+  const fakeDate = { now: () => now };
+  const storage = {
+    values: new Map([["abuDujana_adminAuthUntil", String(now + 24 * 60 * 60 * 1000)]]),
+    removeItem(key) { this.values.delete(key); },
+    setItem() { throw new Error("temporary authorization must never be persisted"); },
+    getItem(key) { return this.values.get(key) ?? null; },
+  };
+  const api = new Function(
+    "sessionStorage", "window", "isGeneralAdminUser", "isAdditionalAdminUser", "Date",
+    "let temporaryAdminAuthUntil = 0; const ADMIN_AUTH_TTL_MS = 30 * 60 * 1000; " +
+      adminFunction + "\n" + grantFunction +
+      "\nreturn { isAdminAuthorized, grantTemporaryAdminAuth, getUntil: () => temporaryAdminAuthUntil };",
+  )(storage, { refreshCombinedReportTabs() {} }, () => false, () => false, fakeDate);
+
+  assert.equal(api.isAdminAuthorized(), false, "a forged future expiry in sessionStorage must not grant admin access");
+  api.grantTemporaryAdminAuth();
+  assert.equal(api.isAdminAuthorized(), true, "verified in-page grant remains usable");
+  assert.equal(api.getUntil(), now + 30 * 60 * 1000);
+  assert.equal(storage.values.has("abuDujana_adminAuthUntil"), false, "legacy stored marker is removed");
+  now += 30 * 60 * 1000 + 1;
+  assert.equal(api.isAdminAuthorized(), false, "temporary authorization expires in page memory");
+});
