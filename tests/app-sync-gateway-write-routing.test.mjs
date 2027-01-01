@@ -234,6 +234,26 @@ test("administrator and teacher PIN changes verify the existing verifier and rev
   assert.match(teacherRoute, /isAppPinAlreadyAssigned\(newPin\)/);
   assert.match(edge, /async function isAppPinAlreadyAssigned\(pin: string\)/);
 
+  const adminTeacherResetStart = edge.indexOf('if (body?.action === "admin_rotate_beneficiary_pin")');
+  const adminTeacherResetEnd = edge.indexOf('if (body?.action === "admin_update_beneficiary"', adminTeacherResetStart);
+  assert.ok(adminTeacherResetStart >= 0 && adminTeacherResetEnd > adminTeacherResetStart,
+    "Administrator teacher PIN reset must use a dedicated server route");
+  const adminTeacherReset = edge.slice(adminTeacherResetStart, adminTeacherResetEnd);
+  assert.match(adminTeacherReset, /hasFullAdministrativeAccess\(principal\)/);
+  assert.match(adminTeacherReset, /isAppPinAlreadyAssigned\(newPin\)/);
+  assert.match(adminTeacherReset, /getLegacyPeppers\(\)/);
+  assert.match(adminTeacherReset, /admin_manage_beneficiary_academic_guarded/);
+  assert.match(adminTeacherReset, /p_pin_hash: hash[\s\S]*p_pin_salt: salt/);
+  assert.match(adminTeacherReset, /sessions_revoked: true/);
+  assert.match(edge, /تحديث الصلاحيات لا يقبل بيانات PIN/);
+  const uiResetStart = html.indexOf("async function showTeacherPin(");
+  const uiResetEnd = html.indexOf("async function deleteTeacher(", uiResetStart);
+  assert.ok(uiResetStart >= 0 && uiResetEnd > uiResetStart, "Teacher reset UI handler must exist");
+  const uiReset = html.slice(uiResetStart, uiResetEnd);
+  assert.match(uiReset, /action: 'admin_rotate_beneficiary_pin'/);
+  assert.match(uiReset, /new_pin: pin/);
+  assert.doesNotMatch(uiReset, /pin_hash:|pin_salt:/);
+
   const forcedTeacherEnd = edge.indexOf('if (body?.action === "app_duty_report_write")', teacherEnd);
   const forcedTeacherRoute = edge.slice(teacherEnd, forcedTeacherEnd);
   assert.match(forcedTeacherRoute, /principal\.mustChangePin !== true/);
