@@ -43,6 +43,23 @@ BEGIN
 END
 $lock_pg_net$;
 
+-- Existing public sequences are not protected by table RLS. Browser clients
+-- now write through the authenticated Edge Function, so sequence privileges
+-- are restricted to the server role.
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
+-- PostgreSQL 17 adds MAINTAIN. The classes directory remains readable, but
+-- browser roles do not need maintenance privileges on it.
+DO $revoke_classes_maintain$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000
+     AND to_regclass('public.classes') IS NOT NULL THEN
+    EXECUTE 'REVOKE MAINTAIN ON TABLE public.classes FROM PUBLIC, anon, authenticated';
+  END IF;
+END
+$revoke_classes_maintain$;
+
 ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
