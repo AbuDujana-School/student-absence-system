@@ -189,3 +189,23 @@ test("browser-facing production Edge Functions allow only the official GitHub Pa
   assert.doesNotMatch(cronOnly, /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
   assert.match(cronOnly, /x-cron-secret/);
 });
+
+
+test("Student Affairs server errors do not return raw database messages to the browser", () => {
+  const source = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"),
+    "utf8",
+  );
+
+  assert.doesNotMatch(
+    source,
+    /return reply\\(500,\\s*\\{\\s*error:\\s*error\\s+instanceof Error\\s*\\?\\s*error\\.message/,
+  );
+  assert.doesNotMatch(
+    source,
+    /return reply\\(500,\\s*\\{\\s*error:\\s*loadErrors\\[0\\]\\.message/,
+  );
+  assert.match(source, /تعذر تحميل سجل مراقبة الأداء\\. حاول مرة أخرى/);
+  assert.match(source, /تعذر قراءة السجلات\\. حاول مرة أخرى/);
+  assert.match(source, /تعذر قراءة بعض السجلات للفترة المحددة/);
+});
