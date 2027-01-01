@@ -53,6 +53,26 @@ Deno.test("teacher profile projection never returns PIN or secret fields", () =>
   });
 });
 
+Deno.test("teacher projection preserves the forced PIN-change flag but filters PIN verifier fields", () => {
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher A",
+    role: "teacher",
+    must_change_pin: true,
+    pin_hash: "secret-hash",
+    pin_salt: "secret-salt",
+    permissions: {
+      mustChangePin: true,
+      pin_hash: "nested-secret-hash",
+      pin_salt: "nested-secret-salt",
+    },
+  }), {
+    name: "Teacher A",
+    role: "teacher",
+    must_change_pin: true,
+    permissions: { mustChangePin: true },
+  });
+});
+
 Deno.test("generic settings gateway allows only non-credential duty and category settings for the general administrator", () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
   assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
