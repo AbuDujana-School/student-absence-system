@@ -20,6 +20,24 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
+-- pg_net's HTTP queue and request functions are not a browser feature.
+-- Restrict its schema and existing objects to trusted server-side roles.
+-- Keep the postgres role used by pg_cron and the server-only service_role.
+DO $lock_pg_net$
+BEGIN
+  IF to_regnamespace('net') IS NOT NULL THEN
+    EXECUTE 'REVOKE USAGE ON SCHEMA net FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT USAGE ON SCHEMA net TO postgres, service_role';
+    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA net FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO postgres, service_role';
+    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO postgres, service_role';
+    EXECUTE 'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA net FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO postgres, service_role';
+  END IF;
+END
+$lock_pg_net$;
+
 ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
