@@ -59,7 +59,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v438';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v439';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
@@ -67,7 +67,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2027-01-01-login-original-background-2');
+  assert.equal(appBuildVersion, '2027-01-01-login-refined-layout-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./icons/icon-192.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -227,11 +227,16 @@ test('the original Omani heritage artwork and approved school identity are used 
 
   assert.ok(login.includes('Code_Generated_Image.webp?v=20270101-login-original-background-2'));
   assert.ok(login.includes('class="login-bg-img"'));
-  assert.ok(login.includes('سلطنة عمان وزارة التعليم'));
-  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين (9–12)'));
+  assert.ok(login.includes('سلطنة عُمان'));
+  assert.ok(login.includes('وزارة التعليم'));
+  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
+  assert.ok(login.includes('الصفوف (9 - 12)'));
   assert.ok(login.includes('src="./icons/icon-192.png"'));
   assert.ok(login.includes('العلمُ بَناءٌ، والأخلاقُ أساسُه'));
   assert.ok(login.includes('بالإخلاص نرتقي، وبالعلم نبني المستقبل'));
+  assert.ok(login.includes('أدخل الرقم السري هنا'));
+  assert.equal(login.includes('class="login-pin-label"'), false);
+  assert.equal(login.includes('تم تسجيل الدخول بنجاح'), false);
   assert.equal(html.includes('1796025364571.jpeg'), false, 'index.html must not reference the retired JPEG');
   assert.equal(existsSync(new URL('../assets/1796025364571.jpeg', import.meta.url)), false, 'the retired JPEG must be removed from the repository');
 
@@ -260,6 +265,8 @@ test('PIN login retains the existing native password field and authentication re
   assert.ok(handler.includes('action: "app_login", pin'));
   assert.ok(handler.includes('schoolLoginPinCode.trim()'));
   assert.ok(handler.includes('appLoginAuthRequest'));
+  assert.equal(handler.includes('showToast("أهلاً بك: " + activeUser.name, "success");'), false,
+    "Successful PIN verification must transition directly into the app without a success toast");
   assert.equal(manifest.start_url, './index.html');
   assert.equal(manifest.orientation, 'any');
 });
@@ -278,11 +285,11 @@ test('Omani login layout remains full-screen, RTL and scroll-safe at compact siz
   assert.ok(style.includes('.login-bg-img{position:fixed!important'));
   assert.ok(style.includes('object-fit:cover!important'));
   assert.ok(style.includes('.login-content{position:relative!important'));
-  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(style.includes('.login-form-box{position:relative!important'));
   assert.ok(style.includes('overflow-y:auto!important'));
-  assert.ok(style.includes('max-height:680px'));
-  assert.ok(style.includes('max-width:360px'));
-  assert.ok(style.includes('height:50px!important'));
+  assert.ok(style.includes('max-height:700px'));
+  assert.ok(style.includes('max-width:318px!important'));
+  assert.ok(style.includes('height:52px!important'));
   assert.ok(html.includes('href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2"'));
   assert.ok(html.includes('href="./icons/icon-192.png"'));
 });
@@ -299,7 +306,7 @@ test('PIN field keeps the existing keyboard listeners and the redesigned form st
   const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
   const styleEnd = html.indexOf('</style>', styleStart);
   const style = html.slice(styleStart, styleEnd);
-  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(style.includes('.login-form-box{position:relative!important'));
   assert.ok(!style.includes('.login-form{position:absolute'));
 });
 

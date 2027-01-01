@@ -144,6 +144,19 @@ for (const viewport of viewports) {
       await input.tap();
       await expect(input).toBeFocused();
       await expect(page.locator("#loginView")).toHaveClass(/login-keyboard-open/);
+
+      // Approximate the visible viewport after the native keyboard consumes space.
+      await page.setViewportSize({ width: viewport.width, height: Math.min(viewport.height, 430) });
+      const keyboardLayout = await page.evaluate(() => ({
+        footerDisplay: getComputedStyle(document.querySelector(".login-footer")).display,
+        contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop,
+        formBottom: document.querySelector("#schoolLoginForm").getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+        documentHeight: document.documentElement.scrollHeight
+      }));
+      expect(keyboardLayout.footerDisplay).toBe("none");
+      expect(keyboardLayout.formBottom).toBeLessThanOrEqual(keyboardLayout.documentHeight + 1);
+      await input.scrollIntoViewIfNeeded();
       await page.keyboard.type("01234");
       await expect(input).toHaveValue("01234");
 
