@@ -169,7 +169,7 @@ for (const viewport of viewports) {
     expect(metrics.button.height).toBe(metrics.compactViewport ? 44 : 52);
     expect(metrics.input.width).toBeGreaterThan(200);
     expect(metrics.button.width).toBeGreaterThan(200);
-    expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(metrics.compactViewport ? 8 : 12, 0);
+    expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(12, 0);
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
     expect(metrics.placeholder).toBe("أدخل الرقم السري هنا");
