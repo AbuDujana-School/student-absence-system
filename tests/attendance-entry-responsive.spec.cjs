@@ -160,7 +160,7 @@ test("attendance cards keep the full name row and six readable one-line status c
     expect(statusAccents.size).toBe(6, "each selected status must keep its own side accent");
     expect(activeButtonBackgrounds.size).toBe(6, "each active status button must use its own solid status color");
     expect(result.cards.map(card => card.accent)).toEqual([
-      "rgb(0, 139, 100)", "rgb(71, 85, 105)", "rgb(217, 119, 6)",
+      "rgb(0, 139, 100)", "rgb(47, 67, 86)", "rgb(217, 119, 6)",
       "rgb(220, 38, 38)", "rgb(147, 51, 234)", "rgb(2, 132, 199)"
     ]);
     expect(result.stats.map(stat => stat.background)).toEqual([
@@ -213,7 +213,7 @@ test("selecting a status paints the full student card, right accent and active c
   const row = page.locator("#studentsListContainer .student-row").first();
   const expected = {
     present: ["rgb(232, 247, 240)", "rgb(0, 139, 100)"],
-    absent: ["rgb(238, 242, 246)", "rgb(71, 85, 105)"],
+    absent: ["rgb(238, 242, 246)", "rgb(47, 67, 86)"],
     late: ["rgb(255, 242, 224)", "rgb(217, 119, 6)"],
     escape: ["rgb(253, 236, 236)", "rgb(220, 38, 38)"],
     outside: ["rgb(252, 249, 255)", "rgb(147, 51, 234)"],
