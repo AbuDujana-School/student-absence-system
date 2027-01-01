@@ -37,6 +37,6 @@ assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261231-exam-pe
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261231-exam-perf-1"));
 assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v\d+['"]/);
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265'"));
-assert.ok(index.includes('content="2027-01-01-login-original-background-2"'));
-assert.ok(index.includes('./sw.js?v=20270101-login-original-background-2'));
+assert.ok(index.includes('content="2027-01-01-login-keyboard-stability-2"'));
+assert.ok(index.includes('./sw.js?v=20270101-login-keyboard-stability-2'));
 console.log("Free-day auto-cover safety guards passed.");
