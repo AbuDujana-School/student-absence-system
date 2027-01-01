@@ -1,4 +1,7 @@
 const { test, expect } = require("@playwright/test");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const indexHtml = readFileSync(path.join(__dirname, "../index.html"), "utf8");
 
 const SUPABASE_HOST = "ylsocrvwqibptuwfzbke.supabase.co";
 const BASE_URL = process.env.APP_PREVIEW_URL || "http://127.0.0.1:4173/index.html";
@@ -239,11 +242,26 @@ test("notice class checklist supports multi-select and retains team target selec
   expect(traffic.pageErrors).toEqual([]);
 });
 
+test("inline single-student fallback loads all years once with a bounded, class-scoped report", () => {
+  const start = indexHtml.indexOf("async function saLoadStudentNoticeProfile(){");
+  const end = indexHtml.indexOf("\nfunction saPrintStudentProfile(){", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const fallback = indexHtml.slice(start, end);
+  expect((fallback.match(/report_mode:"view"/g) || []).length).toBe(1);
+  expect(fallback).toContain('from="2000-01-01"');
+  expect(fallback).not.toMatch(/for\(let year=2000;/);
+  expect(fallback).toMatch(/attendance.length>60000\|\|behaviors.length>60000/);
+  expect(fallback).toContain("attendanceAllowed?[className]:[]");
+  expect(fallback).toContain("behaviorAllowed?[className]:[]");
+  expect(fallback).toContain('String(x.class_name||"")!==className');
+});
+
 test("notice preview scans synthetic rows without issuing official notices", async ({ page }) => {
   const traffic = await openIsolatedApp(page);
-  // Keep this synthetic preview fixture within one calendar year so the
-  // notice scanner creates one request even when CI runs across New Year's midnight.
-  const dates = { issueDate: "2026-12-31", from: "2026-12-29" };
+  // Cross the calendar-year boundary: the authorized class must still be
+  // scanned with one full-range request, not one request per year.
+  const dates = { issueDate: "2027-01-01", from: "2026-12-31" };
   await page.evaluate(async ({ issueDate, from }) => {
     saReportPermissions = {
       role: "admin", can_read_attendance: true, can_read_behavior: false,
@@ -270,6 +288,8 @@ test("notice preview scans synthetic rows without issuing official notices", asy
   expect(scans).toHaveLength(1);
   expect(scans[0].attendance_classes).toEqual(["QA_ONLY_CLASS"]);
   expect(scans[0].behavior_classes).toEqual([]);
+  expect(scans[0].from).toBe("2026-12-31");
+  expect(scans[0].to).toBe("2027-01-01");
   expect(history).toHaveLength(1);
   expect(history[0].notice_classes).toEqual(["QA_ONLY_CLASS"]);
   await expect(page.locator("#saNoticePreviewPanel")).not.toHaveClass(/hidden/);

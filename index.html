@@ -7503,9 +7503,14 @@ async function saLoadStudentNoticeProfile(){
   saStudentProfileCanPrint=(!attendanceAllowed||p.can_print_attendance===true)&&(!behaviorAllowed||p.can_print_behavior===true);
   saNoticeProfileSelectedName=name;const host=document.getElementById("saStudentProfileResult");host.classList.remove("hidden");host.innerHTML='<div class="p-4 text-sm font-bold text-slate-600">جارٍ جمع السجل التاريخي والتحقق من التنبيهات...</div>';
   try{
-    const to=getOmanLocalDate(),jobs=[];for(let year=2000;year<=Number(to.slice(0,4));year++)jobs.push({from:year+"-01-01",to:year===Number(to.slice(0,4))?to:year+"-12-31",year});
-    const attendance=[],behaviors=[];for(const job of jobs){const result=await saRequest({action:"reports",report_mode:"view",attendance_classes:attendanceAllowed?[className]:[],behavior_classes:behaviorAllowed?[className]:[],attendance_status_filters:attendanceAllowed?(p.attendance_statuses||[]).filter(type=>["absent","late","escape","outside","excused"].includes(type)):[],from:job.from,to:job.to});const a=result?.attendance||[],b=result?.behaviors||[];if(a.length>=5000||b.length>=5000)throw new Error("تجاوزت سجلات سنة "+job.year+" الحد الآمن. لم نعرض ملفاً قد يكون ناقصاً.");if(a.some(x=>String(x.class_name||"")!==className)||b.some(x=>String(x.class_name||"")!==className))throw new Error("تضمن الرد سجلات من صف خارج النطاق.");attendance.push(...a);behaviors.push(...b);}
-    const history=await saRequest({action:"reports",report_mode:"notice_history",notice_classes:[className],student_name:name,to});
+    const to=getOmanLocalDate(),from="2000-01-01";
+    const [result,history]=await Promise.all([
+      saRequest({action:"reports",report_mode:"view",attendance_classes:attendanceAllowed?[className]:[],behavior_classes:behaviorAllowed?[className]:[],attendance_status_filters:attendanceAllowed?(p.attendance_statuses||[]).filter(type=>["absent","late","escape","outside","excused"].includes(type)):[],from,to}),
+      saRequest({action:"reports",report_mode:"notice_history",notice_classes:[className],student_name:name,to})
+    ]);
+    const attendance=Array.isArray(result?.attendance)?result.attendance:[],behaviors=Array.isArray(result?.behaviors)?result.behaviors:[];
+    if(attendance.length>60000||behaviors.length>60000)throw new Error("تجاوزت سجلات الصف "+formatClassName(className)+" الحد الآمن البالغ 60000 سجل للفترة المحددة. لم نعرض ملفاً قد يكون ناقصاً.");
+    if(attendance.some(x=>String(x.class_name||"")!==className)||behaviors.some(x=>String(x.class_name||"")!==className))throw new Error("تضمن الرد سجلات من صف خارج النطاق.");
     const directory=(Array.isArray(db?.students?.[className])?db.students[className]:[]).some(x=>String(x||"").trim()===name);
     if(!directory)throw new Error("لم يُعثر على الطالب بهذا الاسم في قائمة الصف المحدد. اختر اسماً من القائمة.");
     const rows=saBuildStudentProfileRows(attendance,behaviors),notices=(history?.notices||[]).filter(x=>String(x.student_name||"").trim()===name);
@@ -7901,11 +7906,14 @@ async function saGenerateAutomaticNotices(){
   if(selectedBehavior.length&&!behaviorClasses.length){saNoticeSetStatus("لا توجد صلاحية لقراءة السلوكيات المحددة في الصف المختار.",true);return;}
   const statuses=selectedAttendance.filter(type=>(p.attendance_statuses||[]).includes(type));
   if(selectedAttendance.length!==statuses.length){saNoticeSetStatus("تتضمن اختياراتك حالة حضور غير مصرح بها.",true);return;}
-  const jobs=[],startYear=Number(rangeFrom.slice(0,4)),currentYear=Number(rangeTo.slice(0,4));
+  const jobs=[];
+  // The Edge report readers already paginate the complete selected date range
+  // (1,000 rows per page, fail-closed above 60,000). Keep one isolated scan per
+  // authorized class rather than multiplying requests by calendar year.
   classes.forEach(className=>{
     const useAttendance=attendanceClasses.includes(className),useBehavior=behaviorClasses.includes(className);
     if(!useAttendance&&!useBehavior)return;
-    for(let year=startYear;year<=currentYear;year++)jobs.push({className,from:year===startYear?rangeFrom:year+"-01-01",to:year===currentYear?rangeTo:year+"-12-31",year,useAttendance,useBehavior});
+    jobs.push({className,from:rangeFrom,to:rangeTo,useAttendance,useBehavior});
   });
   if(!jobs.length){saNoticeSetStatus("لا توجد سجلات ضمن الصفوف والأنواع التي اخترتها.",true);return;}
   saNoticeLastGenerated=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
@@ -7921,7 +7929,7 @@ async function saGenerateAutomaticNotices(){
       try{
         const result=await saRequest({action:"reports",report_mode:"notice_scan",supervision_teacher_name:supervisionTeacherName||undefined,attendance_classes:job.useAttendance?[job.className]:[],behavior_classes:job.useBehavior?[job.className]:[],attendance_status_filters:job.useAttendance?statuses:undefined,from:job.from,to:job.to});
         const a=Array.isArray(result?.attendance)?result.attendance:[],b=Array.isArray(result?.behaviors)?result.behaviors:[];
-        if(a.length>=5000||b.length>=5000)throw new Error("بلغ استرجاع سجلات الصف "+formatClassName(job.className)+" الحد الأقصى المسموح في سنة "+job.year+". أوقفنا التوليد حتى لا نصدر نتائج ناقصة.");
+        if(a.length>60000||b.length>60000)throw new Error("تجاوزت سجلات الصف "+formatClassName(job.className)+" الحد الآمن البالغ 60000 سجل للفترة المحددة. أوقفنا التوليد حتى لا نصدر نتائج ناقصة.");
         a.forEach(row=>{if(String(row.class_name||"")!==job.className)throw new Error("وصل سجل حضور من صف غير محدد؛ أوقفنا العملية حمايةً للخصوصية.");});
         b.forEach(row=>{if(String(row.class_name||"")!==job.className)throw new Error("وصل سجل سلوك من صف غير محدد؛ أوقفنا العملية حمايةً للخصوصية.");});
         attendanceSessions.push(...a);behaviorSessions.push(...b);
