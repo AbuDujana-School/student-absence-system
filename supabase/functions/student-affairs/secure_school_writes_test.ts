@@ -56,6 +56,7 @@ function baseDb() {
           let filters: Record<string, unknown> = {};
           const builder = {
             eq(key: string, value: unknown) { filters[key] = value; return builder; },
+            is(key: string, value: unknown) { filters[key] = value; return builder; },
             select(_columns: string) { return builder; },
             async maybeSingle() {
               state.calls.push({ op: "update", table, values: { ...values }, filters: { ...filters } });
@@ -174,6 +175,39 @@ Deno.test("duty manager review attributes the current principal and uses optimis
   assertEquals(response.status, 200);
   assertEquals(state.reports.get("qa-duty-001").status, "absence");
   assertEquals(state.reports.get("qa-duty-001").reviewed_by, "Duty Manager");
+});
+
+Deno.test("duty manager can review legacy rows with nullable metadata without rewriting their identity", async () => {
+  const state = baseDb();
+  const legacy = report("qa-duty-legacy", {
+    day_num: null,
+    period: null,
+    reported_by: null,
+    status: null,
+    created_at: null,
+  });
+  state.reports.set("qa-duty-legacy", structuredClone(legacy));
+  const response = await request(handleDutyReportWrite, {
+    rows: [{ ...legacy, status: "absence", reviewed_by: "Spoofed Reviewer", reviewed_at: "2026-12-30T07:00:00.000Z" }],
+  }, deps(state, manager));
+  assertEquals(response.status, 200);
+  assertEquals(state.reports.get("qa-duty-legacy").status, "absence");
+  assertEquals(state.reports.get("qa-duty-legacy").reviewed_by, "Duty Manager");
+  assertEquals(state.reports.get("qa-duty-legacy").reported_by, null);
+  assertEquals(state.reports.get("qa-duty-legacy").created_at, null);
+  assertEquals(state.reports.get("qa-duty-legacy").day_num, null);
+  assertEquals(state.reports.get("qa-duty-legacy").period, null);
+  assertEquals(state.calls.some(call => call.op === "update" &&
+    (call.filters as Record<string, unknown>).status === null), true);
+});
+
+Deno.test("null status is never accepted from a browser payload", async () => {
+  const state = baseDb();
+  const response = await request(handleDutyReportWrite, {
+    rows: [{ ...report, status: null }],
+  }, deps(state, manager));
+  assertEquals(response.status, 400);
+  assertEquals(state.reports.size, 0);
 });
 
 Deno.test("duty report deletes and malformed multi-row batches are not accepted", async () => {
