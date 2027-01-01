@@ -74,7 +74,6 @@ jobs:
             --config p/security-audit \
             --exclude backups \
             --exclude supabase/production-snapshots \
-            --exclude .github/scripts/test-exam-command-assets.cjs \
             --metrics=off \
             --json \
             --json-output=semgrep-results.json
