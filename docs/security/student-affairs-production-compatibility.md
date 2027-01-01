@@ -133,3 +133,22 @@ A read-only comparison found an existing configuration drift:
 - The test therefore reached the Edge handler's app-session authorization path; the mismatch did not block this request at the JWT gateway.
 
 **Scope limitation:** no real teacher session, push subscription, public VAPID key response, test push, or notification delivery was exercised. This does not prove the full teacher notification workflow. No `verify_jwt` setting was changed. Preserve the production setting until a dedicated authorized test of authenticated subscription/history/control actions and the notification scheduler establishes the intended configuration.
+
+## v109 unauthenticated write-action denial smoke test
+
+A free GitHub Actions run on 2027-01-01 at 19:46:33–19:46:34 UTC sent eight requests to production `student-affairs v109`, each with the public publishable key but **without** an application-session Authorization header:
+
+- `admin_pin_sync`
+- `admin_rotate_pin`
+- `admin_force_rotate_pin`
+- `teacher_change_own_pin`
+- `teacher_rotate_own_pin`
+- `app_duty_report_write`
+- `admin_create_beneficiary`
+- `admin_rotate_beneficiary_pin`
+
+The five administrator/teacher PIN actions returned HTTP `403`; duty-report write and both beneficiary management actions returned HTTP `401`. The complete workflow succeeded: [run 53190094711](https://github.com/AbuDujana-School/student-absence-system/actions/runs/53190094711).
+
+This confirms the deployed handlers exist and reject unauthenticated callers before processing write payloads. No session was supplied, no school rows were inserted or updated, and no PIN or beneficiary operation ran.
+
+**Scope limitation:** this is a denial-path check only. It does not establish that authorized writes, review flows, or offline replays succeed.
