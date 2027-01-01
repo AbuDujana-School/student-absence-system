@@ -435,7 +435,7 @@ test('a saved empty-record lesson remains a no-absence row in the comprehensive 
   const csvStart = source.indexOf('function exportAttendanceExcel()');
   assert.ok(previewStart >= 0 && printStart > previewStart && csvStart > printStart);
   assert.match(source.slice(previewStart, printStart), /if\(!hasAbsent\)body\.innerHTML=.*لا غائب/);
-  assert.match(source.slice(printStart, csvStart), /if\(!hasAbsent\)printHTML=.*لا غائب/);
+  assert.match(source.slice(printStart, csvStart), /if\(!hasAbsent\)printHTML\+=[\s\S]{0,180}لا غائب/);
   assert.match(source.slice(csvStart), /escapeCsvField\('لا غائب'\)/);
 });
 test('a later absent mark updates the same saved lesson key through the existing save handler', async () => {
