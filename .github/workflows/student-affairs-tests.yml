@@ -478,6 +478,9 @@ jobs:
             GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres
             GRANT EXECUTE ON FUNCTIONS TO PUBLIC;
+          CREATE SEQUENCE public.qa_browser_exposed_sequence;
+          GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public
+            TO PUBLIC, anon, authenticated, service_role;
           -- Works in both isolated PostgreSQL jobs: one already has a minimal
           -- teachers table, the other starts with no school credential tables.
           ALTER TABLE public.teachers
