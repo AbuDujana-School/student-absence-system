@@ -1,0 +1,84 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const repoRoot = path.resolve(__dirname, "..");
+
+function listFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(directory, entry.name);
+    return entry.isDirectory() ? listFiles(fullPath) : [fullPath];
+  });
+}
+
+test("every external GitHub Actions dependency is pinned to an immutable commit or image digest", () => {
+  const workflowRoot = path.join(repoRoot, ".github", "workflows");
+  const workflowFiles = listFiles(workflowRoot).filter((file) => /\.ya?ml$/i.test(file));
+  assert.ok(workflowFiles.length > 0, "workflow YAML files must exist");
+
+  const references = [];
+  for (const file of workflowFiles) {
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    lines.forEach((line, index) => {
+      const match = line.match(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/);
+      if (match) references.push({ file: path.relative(repoRoot, file), line: index + 1, value: match[1] });
+    });
+  }
+
+  assert.ok(references.length > 0, "at least one GitHub Action reference must be checked");
+  const violations = [];
+  for (const reference of references) {
+    const value = reference.value;
+    if (value.startsWith("./")) continue;
+    if (value.startsWith("docker://")) {
+      if (!/@sha256:[a-f0-9]{64}$/i.test(value)) violations.push(reference);
+      continue;
+    }
+    const at = value.lastIndexOf("@");
+    const immutableRef = at >= 0 ? value.slice(at + 1) : "";
+    if (!/^[a-f0-9]{40}$/i.test(immutableRef)) violations.push(reference);
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "External workflow actions must use a full 40-character commit SHA (and Docker actions a SHA-256 digest).",
+  );
+});
+
+test("cross-duty movement dialog renders teacher and target values only through safe DOM text APIs", () => {
+  const editor = fs.readFileSync(path.join(repoRoot, "exam-command-interactive-editor.js"), "utf8");
+  const start = editor.indexOf("function previewCrossDutyMovement(");
+  const end = editor.indexOf("function captureCrossDutyUndoEntry(", start);
+  assert.ok(start >= 0 && end > start, "could not isolate cross-duty dialog renderer");
+  const source = editor.slice(start, end);
+
+  assert.doesNotMatch(source, /insertAdjacentHTML|\.innerHTML\s*=|\.outerHTML\s*=/);
+  assert.match(source, /sourceLabel\.textContent\s*=\s*String\(sourceName\|\|source\.teacherId\)/);
+  assert.match(source, /targetLabel\.textContent\s*=\s*target\.kind/);
+  assert.match(source, /displacedLabel\.textContent\s*=\s*String\(displaced\)/);
+  assert.match(source, /details\.append\(/);
+  assert.match(source, /document\.createTextNode\('المصدر: '\)/);
+});
+
+test("cross-day target picker uses textContent for names, labels, schedules and warnings", () => {
+  const editor = fs.readFileSync(path.join(repoRoot, "exam-command-interactive-editor.js"), "utf8");
+  const start = editor.indexOf("function showCrossDayTargetPicker(");
+  const end = editor.indexOf("function matrixCardDropIssue(", start);
+  assert.ok(start >= 0 && end > start, "could not isolate cross-day picker renderer");
+  const source = editor.slice(start, end);
+
+  assert.doesNotMatch(source, /insertAdjacentHTML|\.innerHTML\s*=|\.outerHTML\s*=/);
+  for (const expression of [
+    /heading\.textContent\s*=/,
+    /schedule\.textContent\s*=/,
+    /status\.textContent\s*=/,
+    /warning\.textContent\s*=/,
+    /teacherLabel\.textContent\s*=/,
+    /targetDateLabel\.textContent\s*=/,
+  ]) assert.match(source, expression);
+  assert.match(source, /setAttribute\('data-editor-crossday-uid'/);
+  assert.match(source, /setAttribute\('data-editor-crossday-slot'/);
+  assert.match(source, /button\.append\(heading,schedule\)/);
+});
