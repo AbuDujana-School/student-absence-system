@@ -379,4 +379,22 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   const urgentRenderer = source.slice(urgentStart, urgentEnd);
   assert.match(urgentRenderer, /!\['absent', 'escape', 'outside', 'late'\]\.includes\(type\)/);
   assert.match(urgentRenderer, /Object\.prototype\.hasOwnProperty\.call\(config, type\)/);
+
+  const classFilterStart = source.indexOf("function populateBehaviorReportClassSelect()");
+  const classFilterEnd = source.indexOf("\\nfunction resetBehaviorReportFilters()", classFilterStart);
+  assert.ok(classFilterStart >= 0 && classFilterEnd > classFilterStart, "could not isolate behavior report class filter");
+  const classFilter = source.slice(classFilterStart, classFilterEnd);
+  assert.match(classFilter, /صف \\$\\{escapeHtml\\(formatClassName\\(x\\)\\)\\}/);
+  assert.doesNotMatch(classFilter, /صف \\$\\{formatClassName\\(x\\)\\}/);
+
+  const promptStart = source.indexOf("function showPrompt(message, options = {})");
+  const promptEnd = source.indexOf("// Branch previews must route every Edge Function", promptStart);
+  assert.ok(promptStart >= 0 && promptEnd > promptStart, "could not isolate prompt renderer");
+  const promptRenderer = source.slice(promptStart, promptEnd);
+  assert.match(promptRenderer, /const allowedInputTypes = new Set\\(/);
+  assert.match(promptRenderer, /const allowedInputModes = new Set\\(/);
+  assert.match(promptRenderer, /type=\\"\\$\\{inputType\\}\\"/);
+  assert.match(promptRenderer, /inputmode=\\"\\$\\{inputMode\\}\\"/);
+  assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputType/);
+  assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputMode/);
 });
