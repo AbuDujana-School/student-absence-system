@@ -36,12 +36,20 @@ function createWriter(options = {}) {
     if (table !== "teachers") throw new Error("Unexpected directory read: " + table);
     return options.serverTeachers || [];
   };
+  const canReadTeacherDirectory = (user) => {
+    const permissions = user?.permissions || {};
+    return (user?.type === "admin" && user.adminScope === "general") ||
+      (user?.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true) ||
+      (user?.type === "admin" && user.adminScope === "additional" && (permissions.teachers === true || permissions.users === true)) ||
+      (user?.type === "custom" && (permissions.teachers === true || permissions.users === true));
+  };
   const factory = new Function(
     "activeUser",
     "appAuthSession",
     "readAppAuthToken",
     "appAuthRequest",
     "fetchAllPaginated",
+    "canReadTeacherDirectory",
     "sb",
     "console",
     writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, APP_DATA_GATEWAY_WRITE_SETTING_KEYS, appDataGatewayUpsert, syncBeneficiaryDirectoryRows, shouldUseAppDataGatewayForTable, robustUpsert }; "
@@ -54,6 +62,7 @@ function createWriter(options = {}) {
     () => options.storedToken || "",
     appAuthRequest,
     fetchAllPaginated,
+    canReadTeacherDirectory,
     sb,
     { error() {}, warn() {}, info() {} }
   );
@@ -193,6 +202,60 @@ test("teacher PIN material uses dedicated beneficiary actions; duty reports use 
   assert.ok(pinSync.includes("admin_update_admin_pin"));
   assert.ok(!pinSync.includes("sb.from("));
   assert.ok(!pinSync.includes("robustUpsert"));
+});
+
+test("ordinary teacher updates only their own PIN through the dedicated session action", async () => {
+  const teacher = createWriter({
+    activeUser: { type: "teacher", name: "Teacher A", permissions: { duty: true } },
+    serverTeachers: [{ name: "Teacher A", role: "teacher", permissions: { duty: true } }]
+  });
+  const result = await teacher.syncBeneficiaryDirectoryRows([{
+    name: "Teacher A",
+    role: "teacher",
+    pin_hash: "a".repeat(64),
+    pin_salt: "b".repeat(32),
+    permissions: { duty: true, mustChangePin: false }
+  }]);
+  assert.deepEqual(result, { saved_count: 1 });
+  assert.equal(teacher.gatewayCalls.filter(call => call.body?.action === "teacher_update_own_pin").length, 1);
+  assert.equal(teacher.gatewayCalls.find(call => call.body?.action === "teacher_update_own_pin").body.must_change_pin, false);
+  assert.equal(teacher.directCalls.length, 0);
+
+  const other = createWriter({
+    activeUser: { type: "teacher", name: "Teacher A", permissions: {} },
+    serverTeachers: [{ name: "Teacher B", role: "teacher", permissions: {} }]
+  });
+  await assert.rejects(other.syncBeneficiaryDirectoryRows([{
+    name: "Teacher B", role: "teacher", pin_hash: "c".repeat(64), pin_salt: "d".repeat(32), permissions: {}
+  }]), /تحديث PIN متاح للحساب الحالي فقط/);
+  assert.equal(other.gatewayCalls.filter(call => call.body?.action === "teacher_update_own_pin").length, 0);
+  assert.equal(other.directCalls.length, 0);
+});
+
+test("general and delegated administrators keep beneficiary management in the dedicated actions", async () => {
+  const admin = createWriter({
+    serverTeachers: []
+  });
+  await admin.robustUpsert("teachers", [{
+    name: "Teacher B", role: "teacher", pin_hash: "e".repeat(64), pin_salt: "f".repeat(32),
+    permissions: { duty: true, mustChangePin: true }
+  }], "name");
+  assert.ok(admin.gatewayCalls.some(call => call.body?.action === "admin_create_beneficiary"));
+  assert.equal(admin.directCalls.length, 0);
+});
+
+test("frontend and Edge Function contain no public direct write path for sensitive records", () => {
+  const edge = fs.readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /sb\.from\(["']teachers["']\)\.upsert/);
+  assert.doesNotMatch(html, /sb\.from\(["']duty_reports["']\)\.upsert/);
+  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
+  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
+  assert.ok(pinStart >= 0 && categoriesStart > pinStart);
+  const pinSync = html.slice(pinStart, categoriesStart);
+  assert.ok(pinSync.includes("admin_update_admin_pin"));
+  assert.doesNotMatch(pinSync, /sb\.from\(|robustUpsert/);
+  assert.equal(edge.split('if (body?.action === "teacher_update_own_pin")').length - 1, 1);
+  assert.equal(edge.split('if (body?.action === "admin_update_admin_pin")').length - 1, 1);
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
