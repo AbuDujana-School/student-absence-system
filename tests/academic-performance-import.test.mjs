@@ -8,6 +8,12 @@ const sandbox={};
 runInNewContext(source,sandbox);
 const core=sandbox.AcademicImportCore;
 
+test("academic drilldown heading escapes its ampersand as valid HTML text",()=>{
+  const html=readFileSync(new URL("../academic-performance/academic-performance.html",import.meta.url),"utf8");
+  assert.match(html,/SUBJECT &amp; CLASS DRILLDOWN/);
+  assert.doesNotMatch(html,/SUBJECT & CLASS DRILLDOWN/);
+});
+
 test("Arabic normalization removes diacritics and tatweel but preserves hamza differences",()=>{
   assert.equal(core.normalizeStudentName("  مُحَمَّد   بنــ سالم "),"محمد بن سالم");
   assert.notEqual(core.normalizeStudentName("أحمد سالم"),core.normalizeStudentName("احمد سالم"));
