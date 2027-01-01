@@ -265,6 +265,8 @@ test('PIN login retains the existing native password field and authentication re
   assert.ok(handler.includes('action: "app_login", pin'));
   assert.ok(handler.includes('schoolLoginPinCode.trim()'));
   assert.ok(handler.includes('appLoginAuthRequest'));
+  assert.equal(handler.includes('showToast("أهلاً بك: " + activeUser.name, "success");'), false,
+    "Successful PIN verification must transition directly into the app without a success toast");
   assert.equal(manifest.start_url, './index.html');
   assert.equal(manifest.orientation, 'any');
 });
