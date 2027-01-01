@@ -135,3 +135,35 @@ jobs:
             echo "Teacher Push endpoint did not reach its expected app-session guard (HTTP $status)."
             exit 1
           fi
+
+      - name: Reject unauthenticated PIN, beneficiary, and duty-report write actions
+        shell: bash
+        env:
+          SUPABASE_URL: https://ylsocrvwqibptuwfzbke.supabase.co
+        run: |
+          set -euo pipefail
+          endpoint="$SUPABASE_URL/functions/v1/student-affairs"
+          actions=(
+            admin_pin_sync
+            admin_rotate_pin
+            admin_force_rotate_pin
+            teacher_change_own_pin
+            teacher_rotate_own_pin
+            app_duty_report_write
+            admin_create_beneficiary
+            admin_rotate_beneficiary_pin
+          )
+          for action in "${actions[@]}"; do
+            body="$(mktemp)"
+            payload="$(printf '{"action":"%s"}' "$action")"
+            status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+              --request POST "$endpoint" \
+              --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              --header 'Content-Type: application/json' \
+              --data "$payload")"
+            if [[ "$status" != "401" && "$status" != "403" ]]; then
+              echo "Unauthenticated action $action was not rejected at the session/role boundary (HTTP $status)."
+              exit 1
+            fi
+            echo "Unauthenticated action $action rejected with HTTP $status."
+          done
