@@ -9288,12 +9288,12 @@ async function migrateCredentialsIfNeeded() {
   if (typeof db.adminPin === 'string' && db.adminPin) { try { const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin; db.adminPin = await createPinRecord(plain); dirtySets.admin_pin = true; needsSave = true; } catch(e) { db.adminPin = null; } }
   else if (!db.adminPin) { db.adminPin = await createPinRecord('1234'); dirtySets.admin_pin = true; needsSave = true; }
   for (const t of (db.teachers || [])) {
-    if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); needsSave = true; }
+    if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); dirtySets.teacher_pin_changes.add(t.name); needsSave = true; }
     if (!t.permissions) t.permissions = {};
     if (t.permissions.attendance === undefined) t.permissions.attendance = true;
     if (t.permissions.behavior === undefined) t.permissions.behavior = true;
   }
-  for (const u of (db.customUsers || [])) { if (u.pin && !u.pin_hash) { const rec = await createPinRecord(u.pin); u.pin_hash = rec.hash; u.pin_salt = rec.salt; delete u.pin; dirtySets.teachers.add(u.name); needsSave = true; } }
+  for (const u of (db.customUsers || [])) { if (u.pin && !u.pin_hash) { const rec = await createPinRecord(u.pin); u.pin_hash = rec.hash; u.pin_salt = rec.salt; delete u.pin; dirtySets.teachers.add(u.name); dirtySets.teacher_pin_changes.add(u.name); needsSave = true; } }
   if (!db.dutyModule.subjectDays || Object.keys(db.dutyModule.subjectDays).length === 0) { db.dutyModule.subjectDays = { ...DEFAULT_SUBJECT_DAYS }; dirtySets.duty_module = true; needsSave = true; }
   if (needsSave) await saveSystemDataToCloud();
 }
@@ -10418,7 +10418,10 @@ function clearSyncedDirtyKeys(kind, keys, uploadedSnapshot) {
     if (!set.has(key)) continue;
     const before = syncSnapshotValue(kind, key, uploadedSnapshot);
     const now = syncSnapshotValue(kind, key, db);
-    if (syncValuesEqual(before, now)) set.delete(key);
+    if (syncValuesEqual(before, now)) {
+      set.delete(key);
+      if (kind === 'teachers') dirtySets.teacher_pin_changes.delete(key);
+    }
   }
 }
 function clearSyncedDirtyFlag(kind, uploadedSnapshot) {
@@ -10494,31 +10497,65 @@ async function saveSystemDataToCloud(options = {}) {
     if (teacherKeys.length) {
       const rows = [];
       for (const name of teacherKeys) {
-        const t = (syncSnapshotDb.teachers || []).find(x => x.name === name);
-        if (t) {
-          const safePerms = { ...(t.permissions || {}), mustChangePin: !!t.mustChangePin };
-          rows.push({ name: t.name, pin_hash: t.pin_hash, pin_salt: t.pin_salt, role: 'teacher', permissions: safePerms });
-        }
-        const u = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
-        if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
+        const teacher = (syncSnapshotDb.teachers || []).find(x => x.name === name);
+        if (teacher) rows.push({
+          name: teacher.name, role: 'teacher', pin_hash: teacher.pin_hash, pin_salt: teacher.pin_salt,
+          permissions: { ...(teacher.permissions || {}), mustChangePin: !!teacher.mustChangePin }
+        });
+        const custom = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
+        if (custom) rows.push({
+          name: custom.name, role: 'custom', pin_hash: custom.pin_hash, pin_salt: custom.pin_salt,
+          permissions: custom.permissions || {}
+        });
       }
       if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs using only
-        // the authenticated teacher-metadata gateway; never read teachers via REST.
-        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,role,permissions');
+        const serverByName = new Map((serverTeachers || []).map(row => [row.name, row]));
+        const pinChangeNames = new Set(syncDirty.teacher_pin_changes || []);
         if (!canReadTeacherDirectory(activeUser)) {
           const editsOutsideOwnAccount = rows.some(row => row.name !== activeUser?.name);
-          const ownRowMissing = rows.some(row => row.name === activeUser?.name && !serverPermissionsByName.has(row.name));
+          const ownRowMissing = rows.some(row => row.name === activeUser?.name && !serverByName.has(row.name));
           if (editsOutsideOwnAccount || ownRowMissing) {
-            throw new Error('تعذر التحقق من صلاحيات المعلمين عبر الجلسة؛ بقيت التعديلات محلية ولم يُرفع أي تغيير للحسابات.');
+            throw new Error('تعذر التحقق من صلاحيات حسابك عبر الجلسة؛ بقيت التعديلات محلية ولم يُرفع أي تغيير.');
           }
         }
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error('انتهت جلسة الدخول الآمنة قبل مزامنة حسابات المستفيدين.');
         for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
+          const serverRow = serverByName.get(row.name);
+          const serverRole = serverRow ? (serverRow.role || 'teacher') : null;
+          if (serverRow && serverRole !== row.role) {
+            throw new Error('تغير نوع حساب '+row.name+' على الخادم؛ حدّث قائمة المستفيدين قبل إعادة المزامنة.');
+          }
+          if (serverRow?.permissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverRow.permissions);
+          const pinChanged = pinChangeNames.has(row.name);
+          let result;
+          if (!serverRow) {
+            if (!/^[a-f0-9]{64,128}$/i.test(String(row.pin_hash || '')) ||
+                !/^[a-f0-9]{16,128}$/i.test(String(row.pin_salt || ''))) {
+              throw new Error('لا توجد بيانات اعتماد صالحة لإنشاء حساب '+row.name+'؛ بقي الحفظ محلياً.');
+            }
+            result = await appAuthRequest({
+              action: 'admin_create_beneficiary', principal_name: row.name,
+              principal_role: row.role, permissions: row.permissions,
+              pin_hash: row.pin_hash, pin_salt: row.pin_salt
+            }, token);
+          } else if (pinChanged && row.name === activeUser?.name &&
+              (activeUser?.type === 'teacher' || activeUser?.type === 'custom' ||
+               (activeUser?.type === 'admin' && activeUser?.adminScope === 'additional'))) {
+            result = await appAuthRequest({ action: 'app_update_own_pin', pin_hash: row.pin_hash, pin_salt: row.pin_salt }, token);
+          } else {
+            const payload = {
+              action: 'admin_update_beneficiary',
+              principal_name: row.name,
+              principal_role: row.role,
+              permissions: row.permissions
+            };
+            if (pinChanged) { payload.pin_hash = row.pin_hash; payload.pin_salt = row.pin_salt; }
+            result = await appAuthRequest(payload, token);
+          }
+          if (result?.ok !== true) throw new Error(result?.error || 'لم يؤكد الخادم حفظ حساب '+row.name+'؛ بقيت التعديلات محلية.');
         }
-        await robustUpsert('teachers', rows, 'name', 100);
       }
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
     }
@@ -10552,10 +10589,14 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.admin_pin) {
       if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error('يلزم تسجيل الدخول الآمن لحفظ رمز مدير النظام العام.');
+        const result = await appAuthRequest({
+          action: 'admin_update_general_admin_pin',
+          pin_hash: syncSnapshotDb.adminPin.hash,
+          pin_salt: syncSnapshotDb.adminPin.salt
+        }, token);
+        if (result?.ok !== true) throw new Error(result?.error || 'لم يؤكد الخادم حفظ رمز مدير النظام العام.');
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
