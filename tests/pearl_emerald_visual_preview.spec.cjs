@@ -1060,6 +1060,34 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       typeof db === "object"
     , undefined, { timeout: 30000 });
 
+    // Temporary diagnosis: record the exact caller that hides the behavior
+    // session after the period-selection handler has opened it.
+    await page.evaluate(() => {
+      const target = document.getElementById("behaviorSessionView");
+      const tokenList = target.classList;
+      window.__behaviorViewTrace = [];
+      for (const method of ["add", "remove", "toggle", "replace"]) {
+        const original = DOMTokenList.prototype[method];
+        DOMTokenList.prototype[method] = function (...args) {
+          if (this === tokenList) {
+            window.__behaviorViewTrace.push({
+              method, args: args.map(String), className: target.className,
+              stack: new Error().stack
+            });
+          }
+          return original.apply(this, args);
+        };
+      }
+      new MutationObserver(records => {
+        for (const record of records) {
+          window.__behaviorViewTrace.push({
+            mutation: true, className: target.className,
+            stack: "mutation observer"
+          });
+        }
+      }).observe(target, { attributes: true, attributeFilter: ["class"] });
+    });
+
     await page.evaluate(() => {
       // Fix only the clock used for period-status rendering. CI may run after
       // 22:00 in Muscat; deriving periods from that wall clock can wrap periods
@@ -1343,6 +1371,14 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       confirmVisible: !document.getElementById("customConfirmModal")?.classList.contains("hidden")
     }));
     console.log("BEHAVIOR_PERIOD_DEBUG_AFTER", JSON.stringify(behaviorPeriodDebugAfter));
+    await page.waitForTimeout(750);
+    console.log("BEHAVIOR_VIEW_CALL_TRACE", JSON.stringify(await page.evaluate(() => ({
+      trace: window.__behaviorViewTrace,
+      activeUser: activeUser?.name || null,
+      loginVisible: !document.getElementById("loginView").classList.contains("hidden"),
+      confirmModal: document.getElementById("customConfirmModal")?.className || "missing",
+      sessionClass: document.getElementById("behaviorSessionView").className
+    }))));
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
     await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ltr")).toHaveText("9/2");
