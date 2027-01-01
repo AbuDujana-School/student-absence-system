@@ -171,6 +171,13 @@ function pushErrorStatus(error: unknown): number {
   return 0;
 }
 
+function pushErrorSummary(statusCode: number): string {
+  if (Number.isSafeInteger(statusCode) && statusCode >= 100 && statusCode <= 599) {
+    return `Push delivery failed (HTTP ${statusCode})`;
+  }
+  return "Push delivery failed";
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: jsonHeaders });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." });
@@ -589,7 +596,7 @@ Deno.serve(async (request: Request) => {
         sent++;
       } catch (error) {
         const statusCode = pushErrorStatus(error);
-        const message = error instanceof Error ? error.message.slice(0, 500) : "Push delivery failed";
+        const message = pushErrorSummary(statusCode);
         if (statusCode === 404 || statusCode === 410) {
           // Do not delete a newer registration that reclaimed the same endpoint
           // while this worker was sending with an older key pair.
