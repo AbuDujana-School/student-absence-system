@@ -77,7 +77,11 @@ test("attendance cards keep the full name row and six readable one-line status c
             bottom: rect.bottom,
             height: rect.height,
             width: rect.width,
+            text: button.textContent.trim(),
+            scrollWidth: button.scrollWidth,
+            clientWidth: button.clientWidth,
             textFits: button.scrollWidth <= button.clientWidth + 1,
+            letterSpacing: style.letterSpacing,
             whiteSpace: style.whiteSpace,
             fontSize: parseFloat(style.fontSize),
             fontWeight: Number(style.fontWeight),
@@ -147,7 +151,7 @@ test("attendance cards keep the full name row and six readable one-line status c
         button.fontSize >= 10.5 &&
         button.textFits
       )
-    ), `six status controls must remain readable in exactly one row at ${width}px`).toBeTruthy();
+    ), `six status controls must remain readable in exactly one row at ${width}px: ${JSON.stringify(result.cards[0]?.buttons.map(button => ({text:button.text,width:button.clientWidth,scroll:button.scrollWidth,font:button.fontSize,letterSpacing:button.letterSpacing})))}`).toBeTruthy();
 
     const cardBackgrounds = new Set(result.cards.map(card => card.background));
     const statusAccents = new Set(result.cards.map(card => card.accent));
@@ -229,11 +233,22 @@ test("selecting a status paints the full student card, right accent and active c
         activePressed: active.getAttribute("aria-pressed")
       };
     });
-    expect(appearance.background, status + " whole-card tint").toBe(expected[status][0]);
-    expect(appearance.accent, status + " right-side accent").toBe(expected[status][1]);
-    expect(appearance.activeBackground, status + " selected button fill").toBe(expected[status][1]);
-    expect(appearance.activeColor, status + " selected button text contrast").toBe("rgb(255, 255, 255)");
-    expect(appearance.activePressed).toBe("true");
+    await expect.poll(async () => row.evaluate(card => {
+      const active = card.querySelector(".att-status-btn.is-active");
+      return {
+        background: getComputedStyle(card).backgroundColor,
+        accent: getComputedStyle(card).borderRightColor,
+        activeBackground: getComputedStyle(active).backgroundColor,
+        activeColor: getComputedStyle(active).color,
+        activePressed: active.getAttribute("aria-pressed")
+      };
+    }), { timeout: 1500 }).toEqual({
+      background: expected[status][0],
+      accent: expected[status][1],
+      activeBackground: expected[status][1],
+      activeColor: "rgb(255, 255, 255)",
+      activePressed: "true"
+    });
   }
 
   await page.close();
