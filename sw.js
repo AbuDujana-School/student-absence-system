@@ -5,7 +5,8 @@
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
 // 2027-01-01: force installed PWAs onto the offline PIN reauthentication release.
 // 2027-01-01: preserve the login header while the software keyboard resizes the viewport.
-const CACHE_NAME = 'abudujana-app-v440';
+// 2027-01-01: freeze the login flex margin while mobile keyboards resize the viewport.
+const CACHE_NAME = 'abudujana-app-v441';
 const APP_SHELL = [
   './',
   './index.html',

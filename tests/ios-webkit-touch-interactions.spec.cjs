@@ -147,6 +147,9 @@ for (const viewport of viewports) {
       const initialContentPaddingTop = await page.locator(".login-content").evaluate(content =>
         getComputedStyle(content).paddingTop
       );
+      const initialHeaderMarginTop = await page.locator(".login-center-group").evaluate(group =>
+        getComputedStyle(group).marginTop
+      );
 
       await input.tap();
       await expect(input).toBeFocused();
@@ -164,6 +167,7 @@ for (const viewport of viewports) {
         footerDisplay: getComputedStyle(document.querySelector(".login-footer")).display,
         footerVisibility: getComputedStyle(document.querySelector(".login-footer")).visibility,
         contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop,
+        headerMarginTop: getComputedStyle(document.querySelector(".login-center-group")).marginTop,
         headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
         formBottom: document.querySelector("#schoolLoginForm").getBoundingClientRect().bottom,
         documentHeight: document.documentElement.scrollHeight
@@ -171,6 +175,7 @@ for (const viewport of viewports) {
       expect(keyboardLayout.footerDisplay).toBe("flex");
       expect(keyboardLayout.footerVisibility).toBe("hidden");
       expect(keyboardLayout.contentPaddingTop).toBe(initialContentPaddingTop);
+      expect(keyboardLayout.headerMarginTop).toBe(initialHeaderMarginTop);
       expect(Math.abs(keyboardLayout.headerTop - initialHeaderTop)).toBeLessThan(2);
       expect(keyboardLayout.formBottom).toBeLessThanOrEqual(keyboardLayout.documentHeight + 1);
 
