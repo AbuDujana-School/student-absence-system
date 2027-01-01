@@ -55,3 +55,16 @@ The PR is a source and test guardrail only. It does **not** deploy Edge Function
 ## Current limitation
 
 Passing this contract test proves source-level wiring and guard assertions only. It does not prove that production version 108 has been repaired, that the SQL migrations have been applied, or that any live user journey works. Production remains unchanged until separately authorized deployment and migration steps are completed.
+
+## Frontend access boundary before the final lockdown
+
+A read-only source inspection of the current `index.html` confirms the three tables locked by the final migration have dedicated browser-to-Edge routing:
+
+- Reads of `teachers`, `school_settings`, and `duty_reports` are included in `APP_DATA_GATEWAY_READ_TABLES`. `fetchAllPaginated` calls `app_data_gateway_read` with the application session token and returns the collected rows before reaching its generic PostgREST read path.
+- Writes to `teachers` are routed through `secureTeacherDirectoryUpsert` and authenticated beneficiary actions.
+- Writes to `duty_reports` are routed through `secureDutyReportWrite` and the dedicated `app_duty_report_write` Edge action.
+- The `admin_pin` row in `school_settings` is routed through `secureAdminPinSync` and `admin_pin_sync`; other enabled setting keys use the authenticated data gateway. Unsupported writes throw and remain local instead of falling back to anon REST.
+
+A regression test now guards this routing order and the absence of a public REST fallback for these three tables.
+
+**Deployment blocker remains:** production version 108 is missing `app_duty_report_write` and `admin_pin_sync` (among the seven listed actions). Applying the final lockdown while that version remains deployed would revoke the old browser path before its replacement exists. Duty-report cloud writes and administrator PIN snapshot synchronization would fail, though the frontend's existing local-pending-change behavior should retain unsent changes. Therefore the final lockdown stays blocked until the selective Edge bundle is deployed and verified against controlled synthetic/test accounts.
