@@ -4,7 +4,7 @@
 // 2026-12-29: persist daily signature approval failure stages in the isolated draft; clarify approval confirmation.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
 // 2027-01-01: force installed PWAs onto the offline PIN reauthentication release.
-const CACHE_NAME = 'abudujana-app-v436';
+const CACHE_NAME = 'abudujana-app-v437';
 const APP_SHELL = [
   './',
   './index.html',
