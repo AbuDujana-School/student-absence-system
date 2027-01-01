@@ -39,7 +39,7 @@ async function loadLessonPushConfig(): Promise<LessonPushConfig | null> {
 }
 
 const headers = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://abudujana-school.github.io",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-app-session",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "600",
