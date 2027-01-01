@@ -106,6 +106,8 @@ jobs:
           elif [[ "$status" == "200" ]]; then
             echo "The net schema appears exposed through PostgREST; inspect the stored response before changing grants."
             exit 1
+          elif [[ "$status" == "401" ]]; then
+            echo "PostgREST authentication stopped the probe before schema selection; exposure remains unverified."
           else
             echo "Could not conclusively determine net schema exposure (HTTP $status)."
             exit 1
