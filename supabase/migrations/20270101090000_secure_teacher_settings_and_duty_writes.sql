@@ -72,7 +72,7 @@ BEGIN
          pin_salt = p_pin_salt,
          must_change_pin = false,
          permissions = pg_catalog.jsonb_set(
-           pg_catalog.coalesce(account.permissions, '{}'::jsonb),
+           coalesce(account.permissions, '{}'::jsonb),
            ARRAY['mustChangePin'],
            'false'::jsonb,
            true
@@ -82,13 +82,13 @@ BEGIN
        (p_principal_type = 'custom' AND account.role = 'custom')
        OR (
          p_principal_type = 'teacher'
-         AND pg_catalog.coalesce(account.role, 'teacher') = 'teacher'
-         AND pg_catalog.coalesce(account.permissions ->> 'admin', 'false') <> 'true'
-         AND pg_catalog.coalesce(account.permissions ->> 'additionalAdmin', 'false') <> 'true'
+         AND coalesce(account.role, 'teacher') = 'teacher'
+         AND coalesce(account.permissions ->> 'admin', 'false') <> 'true'
+         AND coalesce(account.permissions ->> 'additionalAdmin', 'false') <> 'true'
        )
        OR (
          p_principal_type = 'admin'
-         AND pg_catalog.coalesce(account.role, 'teacher') = 'teacher'
+         AND coalesce(account.role, 'teacher') = 'teacher'
          AND (
            account.permissions ->> 'admin' = 'true'
            OR account.permissions ->> 'additionalAdmin' = 'true'
