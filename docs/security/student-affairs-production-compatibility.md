@@ -59,7 +59,7 @@ Remaining gates:
 
 ## Current limitation
 
-The source contract and PostgreSQL 17 integration tests passed before merge. Production now has the preparation RPC migration and `student-affairs` v109. However, no authenticated end-to-end business-flow test has yet been performed against v109; do not treat deployment or source-level tests as proof that real user journeys have passed. The final table privilege lockdown remains unapplied.
+The source contract and PostgreSQL 17 integration tests passed before merge. Production now has the preparation RPC migration and `student-affairs` v109. An unauthenticated v109 session-denial smoke test has passed, but no authenticated end-to-end business-flow test has yet been performed against v109; do not treat deployment or source-level tests as proof that real user journeys have passed. The final table privilege lockdown remains unapplied.
 
 ## Frontend access boundary before the final lockdown
 
@@ -71,6 +71,19 @@ A read-only source inspection of the current `index.html` confirms the three tab
 - The `admin_pin` row in `school_settings` is routed through `secureAdminPinSync` and `admin_pin_sync`; other enabled setting keys use the authenticated data gateway. Unsupported writes throw and remain local instead of falling back to anon REST.
 
 A regression test now guards this routing order and the absence of a public REST fallback for these three tables.
+
+## Post-deployment v109 session-denial smoke test
+
+On 2027-01-01 at approximately 19:29 UTC, a free GitHub Actions smoke workflow sent two read-only `app_data_gateway_read` requests to the production `student-affairs` endpoint for the `students` table:
+
+- No application session token.
+- A synthetic, non-existent application session token.
+
+Both requests returned HTTP `401`. The Supabase `function_edge_logs` stream independently recorded exactly two requests on Edge version `109`, both with status `401`, at 19:29:27–19:29:29 UTC. The workflow run is [53188039701](https://github.com/AbuDujana-School/student-absence-system/actions/runs/53188039701).
+
+This verifies that the deployed v109 handler is serving requests and rejects absent/unknown app sessions before returning school data. The requests used no real account, issued no write action, and returned no student rows.
+
+**Scope limitation:** this is an unauthenticated denial-path check only. It does not verify successful authenticated login, authorized reads, PIN rotation, beneficiary actions, duty-report writes/retries/review, or offline-queue replay. Those remain unverified end-to-end.
 
 **Final-lockdown gate remains:** v109 now includes `app_duty_report_write`, `admin_pin_sync`, and the other five missing actions. The final migration is deliberately not applied yet: direct browser grants on `teachers`, `school_settings`, and `duty_reports` are still present. Before revoking them, verify the v109 routes with dedicated test identities and synthetic records, including offline retries and reviewed-duty-report replay. Do not use real school records for this test.
 
