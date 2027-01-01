@@ -247,16 +247,31 @@ test("administrator and teacher PIN changes verify the existing verifier and rev
   assert.match(migration, /DELETE FROM public\.student_affairs_sessions[\s\S]*principal_name = p_principal_name/);
 });
 
-test("full administrators update the teacher directory only through guarded beneficiary actions", async () => {
+test("full administrators update the teacher directory without stale PIN writes", async () => {
   const writer = createWriter({
     serverTeachers: [{ name: "Teacher A", role: "teacher", permissions: { attendance: true } }]
   });
-  await writer.robustUpsert("teachers", [{
-    name: "Teacher B", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32),
-    permissions: { attendance: true, category: "Science" }
-  }], "name");
-  assert.deepEqual(writer.gatewayCalls.map(call => call.body.action), ["admin_create_beneficiary"]);
-  assert.equal(writer.gatewayCalls[0].body.principal_name, "Teacher B");
+  await writer.robustUpsert("teachers", [
+    {
+      name: "Teacher A", role: "teacher", pin_hash: "c".repeat(64), pin_salt: "d".repeat(32),
+      permissions: { attendance: false, category: "Science" }
+    },
+    {
+      name: "Teacher B", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32),
+      permissions: { attendance: true, category: "Science" }
+    }
+  ], "name");
+  assert.deepEqual(writer.gatewayCalls.map(call => call.body.action), [
+    "admin_update_beneficiary", "admin_create_beneficiary"
+  ]);
+  const update = writer.gatewayCalls[0].body;
+  const create = writer.gatewayCalls[1].body;
+  assert.equal(update.principal_name, "Teacher A");
+  assert.equal(Object.prototype.hasOwnProperty.call(update, "pin_hash"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(update, "pin_salt"), false);
+  assert.equal(create.principal_name, "Teacher B");
+  assert.equal(create.pin_hash, "a".repeat(64));
+  assert.equal(create.pin_salt, "b".repeat(32));
   assert.equal(writer.directCalls.length, 0);
 });
 
