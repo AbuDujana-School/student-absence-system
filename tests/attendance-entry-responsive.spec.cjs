@@ -116,6 +116,12 @@ test("attendance cards keep the full name row and six readable one-line status c
         screen: screen.getBoundingClientRect().width,
         screenOverflowX: getComputedStyle(screen).overflowX,
         list: { clientHeight: list.clientHeight, scrollHeight: list.scrollHeight, overflowY: getComputedStyle(list).overflowY },
+        stats: [...document.querySelectorAll("#liveStatsBar .att-stat-btn")].map(button => ({
+          status: button.dataset.filterStatus,
+          background: getComputedStyle(button).backgroundColor,
+          color: getComputedStyle(button).color,
+          border: getComputedStyle(button).borderTopColor
+        })),
         cards
       };
     });
@@ -151,7 +157,11 @@ test("attendance cards keep the full name row and six readable one-line status c
     expect(activeButtonBackgrounds.size).toBe(6, "each active status button must use its own solid status color");
     expect(result.cards.map(card => card.accent)).toEqual([
       "rgb(0, 139, 100)", "rgb(71, 85, 105)", "rgb(217, 119, 6)",
-      "rgb(220, 38, 38)", "rgb(184, 138, 51)", "rgb(2, 132, 199)"
+      "rgb(220, 38, 38)", "rgb(147, 51, 234)", "rgb(2, 132, 199)"
+    ]);
+    expect(result.stats.map(stat => stat.background)).toEqual([
+      "rgb(220, 245, 234)", "rgb(226, 232, 240)", "rgb(255, 237, 213)",
+      "rgb(254, 226, 226)", "rgb(243, 232, 255)", "rgb(224, 242, 254)"
     ]);
     expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
       "active status labels must stay white and legible").toBeTruthy();
