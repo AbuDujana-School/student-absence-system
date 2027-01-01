@@ -9,6 +9,8 @@ on:
       - "supabase/functions/student-affairs/index.ts"
       - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
       - "tests/student_affairs_pin_rotation_cas.test.mjs"
+      - "tests/sql/student_affairs_pin_rotation_cas_setup.sql"
+      - "tests/sql/student_affairs_pin_rotation_cas_assertions.sql"
   push:
     branches:
       - main
@@ -18,6 +20,8 @@ on:
       - "supabase/functions/student-affairs/index.ts"
       - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
       - "tests/student_affairs_pin_rotation_cas.test.mjs"
+      - "tests/sql/student_affairs_pin_rotation_cas_setup.sql"
+      - "tests/sql/student_affairs_pin_rotation_cas_assertions.sql"
 
 permissions:
   contents: read
