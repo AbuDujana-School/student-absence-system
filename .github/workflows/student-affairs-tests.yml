@@ -456,6 +456,18 @@ jobs:
       - name: Recreate pre-fix public school table access in isolated PostgreSQL
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
+          -- Synthetic pg_net objects reproduce permissive schema/object grants
+          -- without installing or contacting the production HTTP extension.
+          CREATE SCHEMA net;
+          CREATE TABLE net.http_request_queue (id bigint PRIMARY KEY);
+          CREATE TABLE net._http_response (id bigint PRIMARY KEY);
+          CREATE SEQUENCE net.http_request_queue_id_seq;
+          CREATE FUNCTION net.http_post(text,jsonb,jsonb,jsonb,integer)
+          RETURNS bigint LANGUAGE sql AS $function$ SELECT 1::bigint $function$;
+          GRANT USAGE ON SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
+          GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
+          GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO PUBLIC, anon, authenticated, postgres, service_role;
           -- Simulate the broad Supabase project defaults found in production.
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
             GRANT ALL PRIVILEGES ON TABLES TO anon, authenticated, service_role;
