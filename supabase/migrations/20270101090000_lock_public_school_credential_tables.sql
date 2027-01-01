@@ -8,9 +8,23 @@ ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS public_all_teachers ON public.teachers;
-DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
-DROP POLICY IF EXISTS "Enable all for duty_reports" ON public.duty_reports;
+-- Keep any existing policy definitions but restrict their role to the trusted
+-- service-role only. This avoids deleting policy objects while preventing
+-- anon/authenticated/PUBLIC from inheriting permissive rules.
+DO $policy_lockdown$
+DECLARE
+  item record;
+BEGIN
+  FOR item IN
+    SELECT tablename, policyname
+      FROM pg_catalog.pg_policies
+     WHERE schemaname = 'public'
+       AND tablename IN ('teachers', 'school_settings', 'duty_reports')
+  LOOP
+    EXECUTE format('ALTER POLICY %I ON public.%I TO service_role', item.policyname, item.tablename);
+  END LOOP;
+END;
+$policy_lockdown$;
 
 REVOKE ALL PRIVILEGES ON TABLE public.teachers FROM PUBLIC, anon, authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.school_settings FROM PUBLIC, anon, authenticated;
@@ -69,11 +83,14 @@ BEGIN
   END IF;
 
   -- Revoke only General System Administrator sessions in both session stores.
-  DELETE FROM public.app_sessions
+  -- Expire only this administrator's sessions; keep audit/session rows intact.
+  UPDATE public.app_sessions
+     SET expires_at = LEAST(expires_at, statement_timestamp())
    WHERE principal_type = 'admin'
      AND principal_name = 'مدير النظام العام';
 
-  DELETE FROM public.student_affairs_sessions
+  UPDATE public.student_affairs_sessions
+     SET expires_at = LEAST(expires_at, statement_timestamp())
    WHERE principal_type = 'admin'
      AND principal_name = 'مدير النظام العام';
 
@@ -128,11 +145,14 @@ BEGIN
   END IF;
 
   -- Revoke only the affected teacher's sessions. Other accounts are untouched.
-  DELETE FROM public.app_sessions
+  -- Expire only the affected teacher's sessions; preserve the session audit rows.
+  UPDATE public.app_sessions
+     SET expires_at = LEAST(expires_at, statement_timestamp())
    WHERE principal_type = 'teacher'
      AND principal_name = p_principal_name;
 
-  DELETE FROM public.student_affairs_sessions
+  UPDATE public.student_affairs_sessions
+     SET expires_at = LEAST(expires_at, statement_timestamp())
    WHERE principal_type = 'teacher'
      AND principal_name = p_principal_name;
 
