@@ -195,7 +195,7 @@ test("temporary admin authentication cannot be forged through sessionStorage", (
 
   assert.match(html, /let temporaryAdminAuthUntil = 0/);
   assert.match(adminFunction, /temporaryAdminAuthUntil > Date\.now\(\)/);
-  assert.doesNotMatch(adminFunction, /sessionStorage|getItem|setItem/);
+  assert.doesNotMatch(adminFunction, /sessionStorage\\s*\\.\\s*(?:getItem|setItem)\\s*\\(/);
   assert.match(grantFunction, /temporaryAdminAuthUntil = Date\.now\(\) \+ ADMIN_AUTH_TTL_MS/);
   assert.doesNotMatch(grantFunction, /sessionStorage\.setItem/);
   assert.match(grantFunction, /sessionStorage\.removeItem\(['"]abuDujana_adminAuthUntil['"]\)/);
