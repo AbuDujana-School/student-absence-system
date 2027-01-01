@@ -70,3 +70,35 @@ test("Trivy summary prints vulnerability metadata but not descriptions or source
   assert.match(output, /"severity": "CRITICAL"/);
   assert.doesNotMatch(output, /SENSITIVE-VULN-TITLE-MUST-NOT-PRINT|SENSITIVE-DESCRIPTION-MUST-NOT-PRINT|SENSITIVE-MISCONFIG-TITLE-MUST-NOT-PRINT|SENSITIVE-MISCONFIG-MESSAGE-MUST-NOT-PRINT|SENSITIVE-CODE-MUST-NOT-PRINT/);
 });
+
+
+test("Semgrep warning-only findings do not block the workflow", async () => {
+  const output = await runSummarizer("../scripts/summarize-semgrep-report.mjs", {
+    results: [{
+      check_id: "javascript.lang.security.audit.example-warning",
+      path: "index.html",
+      start: { line: 12, col: 1 },
+      extra: { severity: "WARNING", message: "NON-BLOCKING-WARNING" },
+    }],
+  });
+  assert.match(output, /"blocking_findings": 0/);
+  assert.match(output, /"WARNING": 1/);
+});
+
+test("Trivy medium-only findings do not block the workflow", async () => {
+  const output = await runSummarizer("../scripts/summarize-trivy-report.mjs", {
+    Results: [{
+      Target: "supabase/functions/student-affairs/deno.json",
+      Type: "deno",
+      Vulnerabilities: [{
+        VulnerabilityID: "CVE-2026-00001",
+        PkgName: "example-package",
+        InstalledVersion: "1.0.0",
+        FixedVersion: "1.0.1",
+        Severity: "MEDIUM",
+      }],
+    }],
+  });
+  assert.match(output, /"blocking_findings": 0/);
+  assert.match(output, /"MEDIUM": 1/);
+});
