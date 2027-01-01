@@ -59,7 +59,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v439';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v440';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
@@ -67,7 +67,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2027-01-01-login-refined-layout-1');
+  assert.equal(appBuildVersion, '2027-01-01-login-keyboard-stability-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./icons/icon-192.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -302,12 +302,17 @@ test('PIN field keeps the existing keyboard listeners and the redesigned form st
   assert.ok(initializer.includes('input.addEventListener("input"'));
   assert.ok(initializer.includes('input.addEventListener("focus"'));
   assert.ok(initializer.includes('input.addEventListener("blur"'));
+  assert.ok(initializer.includes("window.visualViewport"));
+  assert.ok(initializer.includes('visualViewport?.addEventListener("resize"'));
 
   const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
   const styleEnd = html.indexOf('</style>', styleStart);
   const style = html.slice(styleStart, styleEnd);
   assert.ok(style.includes('.login-form-box{position:relative!important'));
   assert.ok(!style.includes('.login-form{position:absolute'));
+  assert.ok(style.includes(".login-keyboard-open .login-footer{visibility:hidden!important"));
+  assert.ok(!style.includes(".login-keyboard-open .login-content{padding-top"),
+    "Keyboard mode must not rewrite the login content padding");
 });
 
 test('login screen has no canvas animation or decorative motion controller', () => {
