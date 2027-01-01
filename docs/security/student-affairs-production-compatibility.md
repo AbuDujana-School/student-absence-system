@@ -152,3 +152,13 @@ The five administrator/teacher PIN actions returned HTTP `403`; duty-report writ
 This confirms the deployed handlers exist and reject unauthenticated callers before processing write payloads. No session was supplied, no school rows were inserted or updated, and no PIN or beneficiary operation ran.
 
 **Scope limitation:** this is a denial-path check only. It does not establish that authorized writes, review flows, or offline replays succeed.
+
+## SECURITY DEFINER function metadata check
+
+A read-only catalog audit on production counted 23 application `SECURITY DEFINER` functions across `public` (20) and `private` (3):
+
+- All 23 have an explicit `search_path` function configuration.
+- None grants `EXECUTE` to `PUBLIC`.
+- None grants `EXECUTE` to `anon` or `authenticated`.
+
+This finding covers application functions in the two schemas above only. It excludes extension-owned objects such as `net.http_*`, whose separate ACL risk is documented in the pg_net section. No function was invoked or modified.
