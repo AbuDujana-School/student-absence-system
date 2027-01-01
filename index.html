@@ -11429,6 +11429,7 @@ async function submitForcedPinChange() {
   const rec = await createPinRecord(newPin);
   teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt; teacher.mustChangePin = false;
   dirtySets.teachers.add(teacher.name);
+  dirtySets.teacher_pin_changes.add(teacher.name);
   const success = await saveSystemDataToCloud();
   discardBrowserOnlySession();
   const modal = document.getElementById('forcePinChangeModal'); modal.style.display = 'none'; modal.classList.add('hidden');
@@ -11539,6 +11540,7 @@ async function submitNewTeacherPin() {
   const rec = await createPinRecord(newPin);
   teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt;
   dirtySets.teachers.add(teacher.name);
+  dirtySets.teacher_pin_changes.add(teacher.name);
   const success = await saveSystemDataToCloud();
   discardBrowserOnlySession();
   closeChangePinModal();
