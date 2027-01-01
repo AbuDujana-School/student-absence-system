@@ -52,7 +52,9 @@ test("administrator PIN synchronization is session-bound, general-admin-only, an
   assert.match(handler, /\^\[a-f0-9\]\{32\}\$/);
   assert.match(handler, /current\?\.hash\s*&&\s*current\?\.salt/);
   assert.match(handler, /return reply\(409/);
-  assert.match(handler, /school_settings[\s\S]*upsert/);
+  assert.match(handler, /school_settings[\s\S]*\.insert\(/);
+  assert.match(handler, /saveError\?\.code === "23505"/);
+  assert.doesNotMatch(handler, /\.upsert\(/);
 });
 
 test("general administrator PIN rotation verifies the current PIN, rate-limits, checks uniqueness, and calls the restricted RPC", () => {
