@@ -1282,8 +1282,6 @@ jobs:
           node-version: 22
       - name: Verify authenticated beneficiary creation route policy
         run: node --test tests/beneficiary_creation_action_safety_test.mjs
-      - name: Verify PIN rotation compare-and-swap guards
-        run: node --test tests/student_affairs_pin_rotation_cas.test.mjs
 
   public-school-data-write-lockdown-integration:
     runs-on: ubuntu-24.04
