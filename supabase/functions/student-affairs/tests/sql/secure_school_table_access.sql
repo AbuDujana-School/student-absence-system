@@ -71,6 +71,13 @@ BEGIN
   END IF;
 END $$;
 
+-- Snapshot row counts before the only permitted credential updates.
+CREATE TEMP TABLE _qa_school_table_baseline AS
+SELECT
+  (SELECT count(*) FROM public.teachers) AS teachers_count,
+  (SELECT count(*) FROM public.school_settings) AS settings_count,
+  (SELECT count(*) FROM public.duty_reports) AS duty_reports_count;
+
 -- Synthetic digests only: no live bearer token is included.
 INSERT INTO public.app_sessions(token_hash,principal_type,principal_name,expires_at) VALUES
   (repeat('1',64),'admin','مدير النظام العام',now()+interval '1 hour'),
@@ -101,7 +108,9 @@ BEGIN
   SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='admin' AND principal_name='مدير النظام العام';
   SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name<>'مدير النظام العام';
   IF v_target<>0 OR v_other<>2 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions revoked by admin PIN rotation'; END IF;
-  IF (SELECT count(*) FROM public.teachers)<>2 OR (SELECT count(*) FROM public.duty_reports)<>1 THEN
+  IF (SELECT count(*) FROM public.teachers) <> (SELECT teachers_count FROM _qa_school_table_baseline)
+    OR (SELECT count(*) FROM public.school_settings) <> (SELECT settings_count FROM _qa_school_table_baseline)
+    OR (SELECT count(*) FROM public.duty_reports) <> (SELECT duty_reports_count FROM _qa_school_table_baseline) THEN
     RAISE EXCEPTION 'Admin PIN rotation changed school row counts';
   END IF;
 END $$;
@@ -132,7 +141,9 @@ BEGIN
   SELECT count(*) INTO v_target FROM public.student_affairs_sessions WHERE principal_type='teacher' AND principal_name='Forced Teacher';
   SELECT count(*) INTO v_other FROM public.student_affairs_sessions WHERE principal_name NOT IN ('Forced Teacher','مدير النظام العام');
   IF v_target<>0 OR v_other<>1 THEN RAISE EXCEPTION 'Wrong Student Affairs sessions revoked by teacher PIN rotation'; END IF;
-  IF (SELECT count(*) FROM public.teachers)<>2 OR (SELECT count(*) FROM public.duty_reports)<>1 THEN
+  IF (SELECT count(*) FROM public.teachers) <> (SELECT teachers_count FROM _qa_school_table_baseline)
+    OR (SELECT count(*) FROM public.school_settings) <> (SELECT settings_count FROM _qa_school_table_baseline)
+    OR (SELECT count(*) FROM public.duty_reports) <> (SELECT duty_reports_count FROM _qa_school_table_baseline) THEN
     RAISE EXCEPTION 'Teacher PIN rotation changed school row counts';
   END IF;
 END $$;
