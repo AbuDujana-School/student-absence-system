@@ -4688,6 +4688,25 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     }
   }
 
+
+  /* Preserve complete long Arabic names in one line from 320px through compact phones. */
+  @media (max-width: 430px) {
+    #attendanceView .att-students-list { padding: 7px 4px; }
+    #attendanceView #studentsListContainer .student-row.att-student-card { padding: 5px; }
+    #attendanceView .att-name-capsule { gap: 3px; padding-inline: 4px; }
+    #attendanceView .att-name-capsule i {
+      flex: 0 0 12px; width: 12px; height: 12px; font-size: 11px;
+    }
+    #attendanceView .att-name-capsule h2 {
+      font-size: 11.5px;
+      letter-spacing: -.085em;
+      text-overflow: clip;
+    }
+  }
+  @media (min-width: 431px) and (max-width: 560px) {
+    #attendanceView .att-name-capsule h2 { font-size: 13px; letter-spacing: -.06em; }
+  }
+
 </style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
