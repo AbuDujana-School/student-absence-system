@@ -14,10 +14,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL PRIVILEGES ON SEQUENCES FROM anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated;
--- PostgreSQL grants EXECUTE on new functions to PUBLIC unless explicitly revoked.
--- Scope the default-deny rule to the exposed public API schema only; internal
--- schemas retain their existing defaults and must be reviewed independently.
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC by default.
+-- Revoke this globally for future postgres-owned functions so new RPCs in any
+-- schema are deny-by-default; each reviewed RPC must grant its intended roles.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- Existing public sequences are not protected by table RLS. Browser clients
