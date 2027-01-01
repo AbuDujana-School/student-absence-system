@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { fetchNoticeRowsForClasses } from "./notice_issue_fetch.ts";
+import { fetchNoticeRowsForClasses, fetchNoticeRowsForRangeIfSmall } from "./notice_issue_fetch.ts";
 
 type Response = { data: any[] | null; error: Error | null; count?: number | null };
 
@@ -148,4 +148,72 @@ Deno.test("notice reader propagates database errors without returning partial ro
     Error,
     "تعذر قراءة سجلات المخالفات التاريخية",
   );
+});
+
+
+Deno.test("notice range reader batches a complete multi-year range in one query", async () => {
+  const classes = ["9/1", "9/2"];
+  const rows = [
+    { class_name: "9/1", date_str: "2026-12-31", record_key: "a-1" },
+    { class_name: "9/1", date_str: "2027-01-01", record_key: "a-2" },
+    { class_name: "9/2", date_str: "2026-11-20", record_key: "b-1" },
+  ];
+  const db = mockDb([{ data: rows, error: null, count: rows.length }]);
+  const result = await fetchNoticeRowsForRangeIfSmall(db, "behaviors", classes, "2000-01-01", "2027-01-01");
+  assertEquals(result, rows);
+  assertEquals(db.calls.length, 1);
+  assertEquals(db.calls[0].in, { column: "class_name", values: classes });
+  assertEquals(db.calls[0].gte, { column: "date_str", value: "2000-01-01" });
+  assertEquals(db.calls[0].lte, { column: "date_str", value: "2027-01-01" });
+  assertEquals(db.calls[0].limit, 5000);
+});
+
+Deno.test("notice range reader preserves the per-class per-year ceiling across multiple years", async () => {
+  const rows = [
+    ...Array.from({ length: 2500 }, (_, index) => ({ class_name: "9/1", date_str: "2026-12-31", record_key: "a-" + index })),
+    ...Array.from({ length: 2500 }, (_, index) => ({ class_name: "9/1", date_str: "2027-01-01", record_key: "b-" + index })),
+  ];
+  const db = mockDb([{ data: rows, error: null, count: 5000 }]);
+  const result = await fetchNoticeRowsForRangeIfSmall(db, "attendance", ["9/1"], "2000-01-01", "2027-01-01");
+  assertEquals(result?.length, 5000);
+  assertEquals(db.calls.length, 1);
+});
+
+Deno.test("notice range reader rejects one class reaching its annual limit", async () => {
+  const rows = Array.from({ length: 5000 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "a-" + index,
+  }));
+  const db = mockDb([{ data: rows, error: null, count: 5000 }]);
+  await assertRejects(
+    () => fetchNoticeRowsForRangeIfSmall(db, "behaviors", ["9/1"], "2000-01-01", "2027-01-01"),
+    Error,
+    "بلغت سجلات أحد الصفوف الحد الأقصى في سنة 2026",
+  );
+  assertEquals(db.calls.length, 1);
+});
+
+Deno.test("notice range reader returns null for large, incomplete, or uncounted ranges", async () => {
+  const classes = ["9/1", "9/2"];
+  const fullLimit = Array.from({ length: 5000 }, (_, index) => ({ class_name: "9/1", date_str: "2026-01-01", record_key: "a-" + index }));
+  const tooLarge = mockDb([{ data: fullLimit, error: null, count: 5001 }]);
+  assertEquals(await fetchNoticeRowsForRangeIfSmall(tooLarge, "attendance", classes, "2000-01-01", "2027-01-01"), null);
+  const incomplete = mockDb([{ data: fullLimit.slice(0, 100), error: null, count: 5000 }]);
+  assertEquals(await fetchNoticeRowsForRangeIfSmall(incomplete, "attendance", classes, "2000-01-01", "2027-01-01"), null);
+  const noExactCount = mockDb([{ data: fullLimit.slice(0, 100), error: null, count: null }]);
+  assertEquals(await fetchNoticeRowsForRangeIfSmall(noExactCount, "attendance", classes, "2000-01-01", "2027-01-01"), null);
+});
+
+Deno.test("notice range reader rejects rows outside the authorized class scope", async () => {
+  const db = mockDb([{ data: [{ class_name: "10/1", date_str: "2026-11-20", record_key: "out" }], error: null, count: 1 }]);
+  await assertRejects(
+    () => fetchNoticeRowsForRangeIfSmall(db, "behaviors", ["9/1"], "2000-01-01", "2027-01-01"),
+    Error,
+    "وصل سجل من صف خارج النطاق المصرح به",
+  );
+});
+
+Deno.test("notice range reader skips an empty class scope without querying", async () => {
+  const db = mockDb([]);
+  assertEquals(await fetchNoticeRowsForRangeIfSmall(db, "behaviors", [], "2000-01-01", "2027-01-01"), []);
+  assertEquals(db.calls.length, 0);
 });
