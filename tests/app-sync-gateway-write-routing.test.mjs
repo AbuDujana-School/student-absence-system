@@ -167,7 +167,7 @@ test("delegated duty managers route duty settings through the authenticated gate
       writer.robustUpsert("school_settings", [{
         key: "admin_pin", value: { hash: "a".repeat(64), salt: "b".repeat(32) }
       }], "key"),
-      /تحديث رمز المدير يتطلب/
+      /رمز المدير تتطلب/
     );
   }
   assert.equal(additionalAdmin.directCalls.length, 0);
