@@ -34,6 +34,11 @@ BEGIN
     EXECUTE 'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO postgres, service_role';
     EXECUTE 'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA net FROM PUBLIC, anon, authenticated';
     EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO postgres, service_role';
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='supabase_functions_admin') THEN
+      EXECUTE 'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO supabase_functions_admin';
+      EXECUTE 'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO supabase_functions_admin';
+      EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO supabase_functions_admin';
+    END IF;
   END IF;
 END
 $lock_pg_net$;
