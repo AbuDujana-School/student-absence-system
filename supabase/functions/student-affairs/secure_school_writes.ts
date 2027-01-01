@@ -93,7 +93,7 @@ function sameReportIdentity(a: DutyReportRow, b: DutyReportRow): boolean {
     nullable(a.subject) === nullable(b.subject) &&
     nullable(a.teacher_name) === nullable(b.teacher_name) &&
     a.reported_by === b.reported_by &&
-    a.created_at === b.created_at;
+    Date.parse(a.created_at) === Date.parse(b.created_at);
 }
 
 /**
