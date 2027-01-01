@@ -1,6 +1,8 @@
 -- Verify that the prepare phase is safe before the final browser-access cutover.
 -- This runs only against isolated synthetic tables with deliberately broad grants.
 DO $prepare_stage$
+DECLARE
+  v_sequence oid;
 BEGIN
   IF NOT has_table_privilege('anon','public.teachers','SELECT')
     OR NOT has_table_privilege('anon','public.teachers','INSERT')
@@ -31,8 +33,18 @@ BEGIN
     RAISE EXCEPTION 'Prepare phase unexpectedly removed legacy duty-report access';
   END IF;
 
-  IF NOT has_sequence_privilege('anon','public.teachers_id_seq','USAGE')
-    OR NOT has_sequence_privilege('authenticated','public.teachers_id_seq','USAGE')
+  v_sequence := to_regclass('public.qa_browser_exposed_sequence');
+  IF v_sequence IS NULL THEN
+    SELECT c.oid INTO v_sequence
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind='S'
+    ORDER BY c.relname
+    LIMIT 1;
+  END IF;
+  IF v_sequence IS NULL
+    OR NOT has_sequence_privilege('anon',v_sequence,'USAGE')
+    OR NOT has_sequence_privilege('authenticated',v_sequence,'USAGE')
     OR NOT has_function_privilege('service_role',
       'public.admin_rotate_general_admin_pin(text,text)'::regprocedure,'EXECUTE')
     OR NOT has_function_privilege('service_role',
