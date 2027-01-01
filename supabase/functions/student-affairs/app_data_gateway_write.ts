@@ -6,6 +6,7 @@ import {
   type AppDataScope,
   type AppDataTable,
 } from "./app_data_gateway_policy.ts";
+import { writeDutyReportsSafely } from "./duty_reports_write.ts";
 
 type SessionIdentity = { principal: { type: string; name: string } } | null;
 type GatewayWriteDependencies = {
@@ -22,6 +23,7 @@ const WRITE_CONFLICT_COLUMNS: Partial<Record<AppDataTable, string>> = {
   attendance: "record_key",
   behaviors: "record_key",
   school_settings: "key",
+  duty_reports: "id",
 };
 
 const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
@@ -30,6 +32,7 @@ const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
   "attendance",
   "behaviors",
   "school_settings",
+  "duty_reports",
 ]);
 
 function gatewayWriteReply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
@@ -74,7 +77,7 @@ export async function handleAppDataGatewayWrite(
   const isFullAdmin =
     (principal.type === "admin" && principal.adminScope === "general") ||
     (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
-  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
+  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings" || table === "duty_reports"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
 
@@ -82,6 +85,11 @@ export async function handleAppDataGatewayWrite(
     if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
       return gatewayWriteReply(403, { error: "ليست لديك صلاحية حفظ هذا النوع من البيانات أو هذا الصف." }, deps.headers);
     }
+  }
+
+  if (table === "duty_reports") {
+    const result = await writeDutyReportsSafely(deps.db, principal, rows);
+    return gatewayWriteReply(result.status, result.body, deps.headers);
   }
 
   // Roster synchronization sends only the two fields that form its unique key.
