@@ -23,6 +23,7 @@ on:
       - "index.html"
       - "tests/teacher-lesson-notifications-sw.test.mjs"
       - "tests/teacher-lesson-notifications-ui.test.mjs"
+      - "tests/teacher-push-error-redaction.test.mjs"
       - "tests/teacher-lesson-notifications-cron.test.mjs"
       - "tests/teacher-lesson-notifications-cron-real.sql"
       - "tests/teacher-lesson-notification-vault-config.test.mjs"
@@ -73,6 +74,8 @@ jobs:
           node --check sw.js
       - name: Test Service Worker push and notification click handling
         run: node --test tests/teacher-lesson-notifications-sw.test.mjs tests/teacher-lesson-notifications-ui.test.mjs
+      - name: Verify push diagnostics do not expose provider error messages
+        run: node --test tests/teacher-push-error-redaction.test.mjs
       - name: Verify cron setup fails closed before scheduling
         run: node --test tests/teacher-lesson-notifications-cron.test.mjs tests/teacher-lesson-notification-vault-config.test.mjs tests/teacher-lesson-notification-cron-idle.test.mjs
       - name: Verify notification asset cache version
