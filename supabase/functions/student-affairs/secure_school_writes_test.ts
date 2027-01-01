@@ -11,9 +11,6 @@ const manager: AppDataPrincipal = {
   type: "admin", adminScope: "additional", name: "Duty Manager",
   permissions: { additionalAdminOverrides: { dutyManagement: true } },
 };
-const generalAdmin: AppDataPrincipal = {
-  type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: {},
-};
 const report: Record<string, unknown> = {
   id: "qa-duty-001",
   date_str: "2026-12-30",
@@ -111,8 +108,6 @@ async function request(action: (req: Request, body: unknown, deps: any) => Promi
     body: JSON.stringify(body),
   }), body, d);
 }
-function hash(char: string) { return char.repeat(64); }
-function salt(char: string) { return char.repeat(32); }
 
 Deno.test("teacher can insert only their own pending duty report for an existing school class", async () => {
   const state = baseDb();
