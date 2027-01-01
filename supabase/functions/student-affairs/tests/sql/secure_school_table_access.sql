@@ -258,4 +258,10 @@ BEGIN
     OR NOT has_function_privilege('service_role',v_function,'EXECUTE') THEN
     RAISE EXCEPTION 'service_role lost an expected default privilege on a future object';
   END IF;
-END $$;
+  IF current_setting('server_version_num')::integer >= 170000 THEN
+    IF has_table_privilege('anon',v_table,'MAINTAIN')
+      OR has_table_privilege('authenticated',v_table,'MAINTAIN') THEN
+      RAISE EXCEPTION 'Future public table inherited MAINTAIN by browser roles';
+    END IF;
+  END IF;
+END $;
