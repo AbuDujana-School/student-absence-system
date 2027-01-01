@@ -232,6 +232,9 @@ test("mobile Chromium keeps the Omani school identity fixed as the PIN keyboard 
   const initialContentPaddingTop = await page.locator(".login-content").evaluate(content =>
     getComputedStyle(content).paddingTop
   );
+  const initialHeaderMarginTop = await page.locator(".login-center-group").evaluate(group =>
+    getComputedStyle(group).marginTop
+  );
 
   await input.focus();
   await expect(input).toBeFocused();
@@ -242,11 +245,13 @@ test("mobile Chromium keeps the Omani school identity fixed as the PIN keyboard 
   const keyboardMetrics = await page.evaluate(() => ({
     headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
     contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop,
+    headerMarginTop: getComputedStyle(document.querySelector(".login-center-group")).marginTop,
     footerDisplay: getComputedStyle(document.querySelector(".login-footer")).display,
     footerVisibility: getComputedStyle(document.querySelector(".login-footer")).visibility
   }));
   expect(Math.abs(keyboardMetrics.headerTop - initialHeaderTop)).toBeLessThan(2);
   expect(keyboardMetrics.contentPaddingTop).toBe(initialContentPaddingTop);
+  expect(keyboardMetrics.headerMarginTop).toBe(initialHeaderMarginTop);
   expect(keyboardMetrics.footerDisplay).toBe("flex");
   expect(keyboardMetrics.footerVisibility).toBe("hidden");
 
