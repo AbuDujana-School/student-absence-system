@@ -156,16 +156,16 @@ test("attendance cards keep the full name row and six readable one-line status c
     const cardBackgrounds = new Set(result.cards.map(card => card.background));
     const statusAccents = new Set(result.cards.map(card => card.accent));
     const activeButtonBackgrounds = new Set(result.cards.map(card => card.buttons.find(button => button.ariaPressed === "true")?.background));
-    expect(cardBackgrounds.size).toBe(6, "each selected status must visibly tint its whole card");
-    expect(statusAccents.size).toBe(6, "each selected status must keep its own side accent");
-    expect(activeButtonBackgrounds.size).toBe(6, "each active status button must use its own solid status color");
+    expect(cardBackgrounds.size).toBe(5, "present and excused share green while the other four statuses remain distinct");
+    expect(statusAccents.size).toBe(5, "present and excused share green while the other four statuses keep distinct accents");
+    expect(activeButtonBackgrounds.size).toBe(5, "present and excused share the same solid green active color");
     expect(result.cards.map(card => card.accent)).toEqual([
       "rgb(0, 139, 100)", "rgb(47, 67, 86)", "rgb(217, 119, 6)",
-      "rgb(220, 38, 38)", "rgb(147, 51, 234)", "rgb(2, 132, 199)"
+      "rgb(220, 38, 38)", "rgb(147, 51, 234)", "rgb(0, 139, 100)"
     ]);
     expect(result.stats.map(stat => stat.background)).toEqual([
       "rgb(220, 245, 234)", "rgb(226, 232, 240)", "rgb(255, 237, 213)",
-      "rgb(254, 226, 226)", "rgb(243, 232, 255)", "rgb(224, 242, 254)"
+      "rgb(254, 226, 226)", "rgb(243, 232, 255)", "rgb(220, 245, 234)"
     ]);
     expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
       "active status labels must stay white and legible").toBeTruthy();
@@ -217,22 +217,12 @@ test("selecting a status paints the full student card, right accent and active c
     late: ["rgb(255, 251, 245)", "rgb(217, 119, 6)", "rgb(217, 119, 6)"],
     escape: ["rgb(254, 248, 248)", "rgb(220, 38, 38)", "rgb(220, 38, 38)"],
     outside: ["rgb(252, 249, 255)", "rgb(147, 51, 234)", "rgb(147, 51, 234)"],
-    excused: ["rgb(246, 251, 255)", "rgb(2, 132, 199)", "rgb(2, 132, 199)"]
+    excused: ["rgb(244, 251, 248)", "rgb(0, 139, 100)", "rgb(0, 139, 100)"]
   };
 
   for (const status of statuses.map(([key]) => key)) {
     await row.locator('[data-status="' + status + '"]').click();
     await expect(row).toHaveAttribute("data-current-status", status);
-    const appearance = await row.evaluate(card => {
-      const active = card.querySelector(".att-status-btn.is-active");
-      return {
-        background: getComputedStyle(card).backgroundColor,
-        accent: getComputedStyle(card).borderRightColor,
-        activeBackground: getComputedStyle(active).backgroundColor,
-        activeColor: getComputedStyle(active).color,
-        activePressed: active.getAttribute("aria-pressed")
-      };
-    });
     await expect.poll(async () => row.evaluate(card => {
       const active = card.querySelector(".att-status-btn.is-active");
       return {
@@ -313,8 +303,10 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
   expect(colors.backText).toBe("rgb(241, 245, 249)");
   expect(colors.backBorder).toBe("rgb(71, 85, 105)");
   expect(colors.title).toBe("rgb(248, 250, 252)");
-  expect(new Set(colors.cardBackgrounds).size).toBe(6);
-  expect(new Set(colors.cardAccents).size).toBe(6);
+  expect(new Set(colors.cardBackgrounds).size).toBe(5);
+  expect(colors.cardBackgrounds[5]).toBe(colors.cardBackgrounds[0]);
+  expect(new Set(colors.cardAccents).size).toBe(5);
+  expect(colors.cardAccents[5]).toBe(colors.cardAccents[0]);
   expect(colors.transitions).toContain("background-color");
   await page.close();
 });
