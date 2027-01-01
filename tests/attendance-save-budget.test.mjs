@@ -448,6 +448,16 @@ test('a later absent mark updates the same saved lesson key through the existing
   assert.equal(f.calls.cloud,1);
   assert.equal(f.ctx.dirtySets.attendance.has(key),true);
 });
+test('attendance teacher and date labels use text nodes instead of HTML parsing', () => {
+  const start = source.indexOf('function loadSessionAttendance()');
+  const end = source.indexOf('function setStudentStatus(', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = source.slice(start, end);
+  assert.match(loader, /sessionStatus\.replaceChildren\(\)/);
+  assert.match(loader, /teacherLabel\.textContent = sd\.teacher \|\| 'معلم'/);
+  assert.match(loader, /dateLabel\.textContent = today/);
+  assert.doesNotMatch(loader, /classSessionDateStatus['"]?\)?\.innerHTML|classSessionDateStatus.*innerHTML/);
+});
 test('attendance entry UI retains the internal period selector and keeps period selection screen code untouched', () => {
   const view=source.slice(source.indexOf('<div id="attendanceView"'),source.indexOf('<div id="behaviorClassesView"'));
   assert.match(view,/id="sessionPeriodSelect" class="hidden"/);
