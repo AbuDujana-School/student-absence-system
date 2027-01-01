@@ -1282,6 +1282,8 @@ jobs:
           node-version: 22
       - name: Verify authenticated beneficiary creation route policy
         run: node --test tests/beneficiary_creation_action_safety_test.mjs
+      - name: Verify frontend and production Edge action contract
+        run: node --test tests/student_affairs_edge_frontend_contract.test.mjs
 
   public-school-data-write-lockdown-integration:
     runs-on: ubuntu-24.04
