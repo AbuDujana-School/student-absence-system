@@ -90,6 +90,7 @@ test("attendance cards keep the full name row and six readable one-line status c
         return {
           top: card.top,
           bottom: card.bottom,
+          statusKey: row.dataset.currentStatus,
           height: card.height,
           flexShrink: style.flexShrink,
           minHeight: parseFloat(style.minHeight),
@@ -137,7 +138,7 @@ test("attendance cards keep the full name row and six readable one-line status c
         button.height >= 35 &&
         button.whiteSpace === "nowrap" &&
         button.fontWeight >= 800 &&
-        button.fontSize >= (width <= 360 ? 10.5 : 10.5) &&
+        button.fontSize >= 10.5 &&
         button.textFits
       )
     ), `six status controls must remain readable in exactly one row at ${width}px`).toBeTruthy();
@@ -148,6 +149,10 @@ test("attendance cards keep the full name row and six readable one-line status c
     expect(cardBackgrounds.size).toBe(6, "each selected status must visibly tint its whole card");
     expect(statusAccents.size).toBe(6, "each selected status must keep its own side accent");
     expect(activeButtonBackgrounds.size).toBe(6, "each active status button must use its own solid status color");
+    expect(result.cards.map(card => card.accent)).toEqual([
+      "rgb(0, 139, 100)", "rgb(71, 85, 105)", "rgb(217, 119, 6)",
+      "rgb(220, 38, 38)", "rgb(184, 138, 51)", "rgb(2, 132, 199)"
+    ]);
     expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
       "active status labels must stay white and legible").toBeTruthy();
   }
