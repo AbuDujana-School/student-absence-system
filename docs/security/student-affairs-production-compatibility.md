@@ -122,3 +122,14 @@ Read-only production metadata inspection on 2027-01-01 found:
 
 After the project receives the platform upgrade, re-read ACL grantors and privileges. If `anon` or `authenticated` still have `USAGE` on `net`, revoke only those roles after checking Database Webhooks and any platform integration dependencies; keep required server/platform roles intact. No pg_net, schema, grant, extension, webhook, or database object was changed during this inspection.
 
+## Teacher Push function JWT-setting drift and production smoke evidence
+
+A read-only comparison found an existing configuration drift:
+
+- Repository `supabase/config.toml` declares `[functions.teacher-push-subscriptions]` with `verify_jwt = false`.
+- Production currently has `teacher-push-subscriptions` version `11` with `verify_jwt = true`.
+- The browser module `teacher-lesson-notifications.js` sends the project publishable key in both `apikey` and `Authorization: Bearer` headers, and sends the separate school app-session token in `x-app-session`.
+- A free production smoke request used the same public-key header pattern and a synthetic unknown `x-app-session` token, requesting only `public_key`. The response was HTTP `401` with the function's Arabic invalid/expired teacher-session message. The Supabase Edge logs recorded one request on version `11` at `2027-01-01T19:43:41.422Z`, HTTP `401`.
+- The test therefore reached the Edge handler's app-session authorization path; the mismatch did not block this request at the JWT gateway.
+
+**Scope limitation:** no real teacher session, push subscription, public VAPID key response, test push, or notification delivery was exercised. This does not prove the full teacher notification workflow. No `verify_jwt` setting was changed. Preserve the production setting until a dedicated authorized test of authenticated subscription/history/control actions and the notification scheduler establishes the intended configuration.
