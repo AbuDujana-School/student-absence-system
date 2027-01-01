@@ -64,6 +64,134 @@ export type ParseOptions = {
   column_overrides?: Record<string, Record<string, number>>;
 };
 
+const OLE_COMPOUND_FILE_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
+const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
+const ZIP_CENTRAL_FILE_SIGNATURE = 0x02014b50;
+const ZIP_END_OF_CENTRAL_DIRECTORY_SIGNATURE = 0x06054b50;
+const MAX_ZIP_ENTRIES = 512;
+const MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
+const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+
+function assertOleWorkbookContainer(bytes: Uint8Array): void {
+  if (bytes.byteLength < 512 ||
+      !OLE_COMPOUND_FILE_SIGNATURE.every((value, index) => bytes[index] === value)) {
+    throw new Error("WORKBOOK_CONTENT_TYPE_MISMATCH");
+  }
+}
+
+function assertZipWorkbookContainer(bytes: Uint8Array, extension: string): void {
+  if (bytes.byteLength < 22 ||
+      bytes[0] !== 0x50 || bytes[1] !== 0x4b ||
+      bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+    throw new Error("WORKBOOK_CONTENT_TYPE_MISMATCH");
+  }
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const minimumEndRecordOffset = Math.max(0, bytes.byteLength - 22 - 0xffff);
+  let endRecordOffset = -1;
+  for (let offset = bytes.byteLength - 22; offset >= minimumEndRecordOffset; offset--) {
+    if (view.getUint32(offset, true) === ZIP_END_OF_CENTRAL_DIRECTORY_SIGNATURE) {
+      const commentLength = view.getUint16(offset + 20, true);
+      if (offset + 22 + commentLength <= bytes.byteLength) {
+        endRecordOffset = offset;
+        break;
+      }
+    }
+  }
+  if (endRecordOffset < 0) throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+
+  const diskNumber = view.getUint16(endRecordOffset + 4, true);
+  const centralDirectoryDisk = view.getUint16(endRecordOffset + 6, true);
+  const entriesOnDisk = view.getUint16(endRecordOffset + 8, true);
+  const entryCount = view.getUint16(endRecordOffset + 10, true);
+  const centralDirectorySize = view.getUint32(endRecordOffset + 12, true);
+  const centralDirectoryOffset = view.getUint32(endRecordOffset + 16, true);
+
+  if (diskNumber !== 0 || centralDirectoryDisk !== 0 || entriesOnDisk !== entryCount) {
+    throw new Error("WORKBOOK_ZIP_MULTI_DISK_UNSUPPORTED");
+  }
+  if (entryCount === 0 || entryCount > MAX_ZIP_ENTRIES) {
+    throw new Error("WORKBOOK_ZIP_ENTRY_LIMIT");
+  }
+  if (centralDirectorySize === 0xffffffff || centralDirectoryOffset === 0xffffffff) {
+    throw new Error("WORKBOOK_ZIP64_UNSUPPORTED");
+  }
+  const centralDirectoryEnd = centralDirectoryOffset + centralDirectorySize;
+  if (!Number.isSafeInteger(centralDirectoryEnd) ||
+      centralDirectoryOffset < 0 || centralDirectoryEnd > endRecordOffset) {
+    throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+  }
+
+  const decoder = new TextDecoder("utf-8", { fatal: false });
+  const parts = new Set<string>();
+  let totalUncompressedBytes = 0;
+  let cursor = centralDirectoryOffset;
+
+  for (let entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+    if (cursor + 46 > centralDirectoryEnd ||
+        view.getUint32(cursor, true) !== ZIP_CENTRAL_FILE_SIGNATURE) {
+      throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+    }
+
+    const flags = view.getUint16(cursor + 8, true);
+    const compressionMethod = view.getUint16(cursor + 10, true);
+    const compressedBytes = view.getUint32(cursor + 20, true);
+    const uncompressedBytes = view.getUint32(cursor + 24, true);
+    const fileNameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const startDisk = view.getUint16(cursor + 34, true);
+    const localHeaderOffset = view.getUint32(cursor + 42, true);
+    const entryEnd = cursor + 46 + fileNameLength + extraLength + commentLength;
+
+    if (entryEnd > centralDirectoryEnd || entryEnd < cursor ||
+        startDisk !== 0 || localHeaderOffset === 0xffffffff) {
+      throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+    }
+    if ((flags & 0x0001) !== 0 || (flags & 0x0040) !== 0) {
+      throw new Error("WORKBOOK_ZIP_ENCRYPTED");
+    }
+    if (compressionMethod !== 0 && compressionMethod !== 8) {
+      throw new Error("WORKBOOK_ZIP_COMPRESSION_UNSUPPORTED");
+    }
+    if (compressedBytes === 0xffffffff || uncompressedBytes === 0xffffffff) {
+      throw new Error("WORKBOOK_ZIP64_UNSUPPORTED");
+    }
+    if (uncompressedBytes > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new Error("WORKBOOK_ZIP_ENTRY_SIZE_LIMIT");
+    }
+    totalUncompressedBytes += uncompressedBytes;
+    if (totalUncompressedBytes > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error("WORKBOOK_ZIP_EXPANDED_SIZE_LIMIT");
+    }
+    if (compressedBytes === 0 && uncompressedBytes > 0) {
+      throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+    }
+
+    const fileName = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + fileNameLength));
+    parts.add(fileName.replaceAll("\\", "/"));
+    cursor = entryEnd;
+  }
+
+  if (cursor !== centralDirectoryEnd) throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
+  if (!parts.has("[Content_Types].xml")) throw new Error("WORKBOOK_ZIP_REQUIRED_PART_MISSING");
+
+  const workbookPart = extension === "xlsb" ? "xl/workbook.bin" : "xl/workbook.xml";
+  if (!parts.has(workbookPart)) throw new Error("WORKBOOK_ZIP_REQUIRED_PART_MISSING");
+}
+
+function assertWorkbookContainer(bytes: Uint8Array, extension: string): void {
+  if (extension === "xls") {
+    assertOleWorkbookContainer(bytes);
+    return;
+  }
+  if (["xlsx", "xlsm", "xlsb"].includes(extension)) {
+    assertZipWorkbookContainer(bytes, extension);
+    return;
+  }
+  throw new Error("WORKBOOK_EXTENSION_UNSUPPORTED");
+}
+
 function cleanText(value: unknown): string {
   return String(value ?? "").normalize("NFKC")
     .replace(/[\u0640\u064B-\u065F\u0670]/g, "")
@@ -274,6 +402,7 @@ export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, optio
   if (bytes.byteLength > MAX_FILE_BYTES) throw new Error("WORKBOOK_TOO_LARGE");
   const extension = fileName.split(".").pop()?.toLowerCase() || "";
   if (!["xls", "xlsx", "xlsm", "xlsb"].includes(extension)) throw new Error("WORKBOOK_EXTENSION_UNSUPPORTED");
+  assertWorkbookContainer(bytes, extension);
 
   const workbook = XLSX.read(bytes, { type: "array", cellDates: true, dense: true, WTF: true });
   const allNames: string[] = Array.isArray(workbook.SheetNames) ? workbook.SheetNames as string[] : [];
@@ -317,6 +446,7 @@ export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, optio
 // The corrected portal parser is shared with the browser worker.
 export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string,expectedKind?:string) {
   if (!bytes.length||bytes.length>MAX_FILE_BYTES||! /\.xlsx?$/i.test(fileName)) throw new Error("COMPONENT_FILE_INVALID");
+  assertWorkbookContainer(bytes, fileName.split(".").pop()?.toLowerCase() || "");
   const workbook=XLSX.read(bytes,{type:"array",cellDates:true,dense:true,WTF:true});
   if(workbook.SheetNames.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
   const sheet=workbook.Sheets[workbook.SheetNames[0]];

@@ -51,3 +51,76 @@ Deno.test("component sheet must not become a full-term import even with an extra
     throw new Error("Expected explicit component rejection");
   }
 });
+
+
+Deno.test("academic workbook parser rejects extensions that do not match the file signature", () => {
+  const xlsx = workbookBytes("xlsx");
+  const xls = workbookBytes("xls");
+
+  for (const [bytes, fileName] of [[xlsx, "incorrect.xls"], [xls, "incorrect.xlsx"]] as const) {
+    let code = "";
+    try {
+      parseAcademicWorkbook(bytes, fileName);
+    } catch (error) {
+      code = error instanceof Error ? error.message : "";
+    }
+    if (code !== "WORKBOOK_CONTENT_TYPE_MISMATCH") {
+      throw new Error("Expected signature mismatch rejection, got: " + code);
+    }
+  }
+});
+
+Deno.test("academic workbook parser rejects arbitrary and truncated ZIP content before parsing", () => {
+  for (const bytes of [new Uint8Array([0x50, 0x4b, 0x03, 0x04]), new TextEncoder().encode("<html>not an Excel file</html>")]) {
+    let code = "";
+    try {
+      parseAcademicWorkbook(bytes, "unsafe.xlsx");
+    } catch (error) {
+      code = error instanceof Error ? error.message : "";
+    }
+    if (!["WORKBOOK_CONTENT_TYPE_MISMATCH", "WORKBOOK_ZIP_DIRECTORY_INVALID"].includes(code)) {
+      throw new Error("Expected invalid ZIP container rejection, got: " + code);
+    }
+  }
+});
+
+Deno.test("academic workbook parser enforces declared ZIP expansion limits before decompression", () => {
+  const bytes = workbookBytes("xlsx").slice();
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let endRecord = -1;
+  for (let offset = bytes.byteLength - 22; offset >= Math.max(0, bytes.byteLength - 22 - 0xffff); offset--) {
+    if (view.getUint32(offset, true) === 0x06054b50) {
+      endRecord = offset;
+      break;
+    }
+  }
+  if (endRecord < 0) throw new Error("Generated XLSX has no end-of-central-directory record.");
+  const centralOffset = view.getUint32(endRecord + 16, true);
+  if (view.getUint32(centralOffset, true) !== 0x02014b50) {
+    throw new Error("Generated XLSX central directory is invalid.");
+  }
+  view.setUint32(centralOffset + 24, 64 * 1024 * 1024 + 1, true);
+
+  let code = "";
+  try {
+    parseAcademicWorkbook(bytes, "expanded.xlsx");
+  } catch (error) {
+    code = error instanceof Error ? error.message : "";
+  }
+  if (code !== "WORKBOOK_ZIP_ENTRY_SIZE_LIMIT") {
+    throw new Error("Expected ZIP entry expansion limit rejection, got: " + code);
+  }
+});
+
+Deno.test("portal component parser also validates workbook container signatures", async () => {
+  const invalid = new TextEncoder().encode("not a workbook");
+  let code = "";
+  try {
+    await (await import("./workbook_parser.ts")).parsePortalWorkbook(invalid, "component.xlsx");
+  } catch (error) {
+    code = error instanceof Error ? error.message : "";
+  }
+  if (code !== "WORKBOOK_CONTENT_TYPE_MISMATCH") {
+    throw new Error("Expected portal signature validation, got: " + code);
+  }
+});
