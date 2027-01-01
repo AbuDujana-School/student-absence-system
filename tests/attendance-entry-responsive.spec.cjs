@@ -11,13 +11,13 @@ const statuses = [
   ["present", "حاضر"], ["absent", "غائب"], ["late", "متأخر"],
   ["escape", "متسرب"], ["outside", "خارج"], ["excused", "مستأذن"]
 ];
-const longName = "الخليل بن ابراهيم بن خميس سيف القويطعي";
+const longName = "طالب تجريبي بن عبدالله بن سالم القويطعي";
 
 function cardMarkup(student, selectedStatus) {
   const buttons = statuses.map(([key, label]) =>
     `<button type="button" class="status-btn att-status-btn ${key === selectedStatus ? "is-active" : "is-inactive"}" data-status="${key}" aria-pressed="${key === selectedStatus}">${label}</button>`
   ).join("");
-  return `<div class="student-row att-student-card" data-current-status="${selectedStatus}">
+  return `<div class="student-row att-student-card" data-student="${student}" data-current-status="${selectedStatus}">
     <div class="att-name-capsule"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2>${student}</h2></div>
     <div class="att-status-row">${buttons}</div>
   </div>`;
@@ -47,57 +47,200 @@ function fixtureHtml(dark = false) {
         </div>
       </section>
     </div>
-    <div class="att-save-footer"><div id="attendanceSaveState" class="att-save-state" data-save-state="saved"><span>جميع البيانات محفوظة</span></div>
-      <div class="att-save-actions"><button class="att-undo-btn">تراجع</button><button class="att-save-btn">حفظ الرصد</button></div>
+    <div class="att-save-footer"><div id="attendanceSaveState" class="att-save-state" data-save-state="saved"><span>جميع البيانات محفوظة</span></div><span id="unsavedStatusIndicator" hidden></span>
+      <div class="att-save-actions"><button id="undoAttendanceBtn" class="att-undo-btn">تراجع</button><button class="att-save-btn">حفظ الرصد</button></div>
     </div>
   </main></body></html>`;
 }
 
-test("attendance cards and all six status controls remain one-line without horizontal overflow at every target viewport", async ({ browser }) => {
+test("attendance cards keep the full name row and six readable one-line status controls at every target viewport", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.setContent(fixtureHtml(false));
   for (const width of [320, 360, 375, 390, 414, 430, 768]) {
     await page.setViewportSize({ width, height: 844 });
     const result = await page.evaluate(() => {
       const screen = document.getElementById("attendanceView");
-      const rows = [...document.querySelectorAll("#studentsListContainer .student-row")];
-      const names = rows.map(row => {
+      const list = document.getElementById("studentsListContainer");
+      const rows = [...list.querySelectorAll(".student-row")];
+      const cards = rows.map(row => {
+        const card = row.getBoundingClientRect();
         const capsule = row.querySelector(".att-name-capsule");
         const name = capsule.querySelector("h2");
+        const nameRect = name.getBoundingClientRect();
+        const statusRow = row.querySelector(".att-status-row");
+        const statusRect = statusRow.getBoundingClientRect();
+        const buttons = [...statusRow.querySelectorAll(".att-status-btn")].map(button => {
+          const rect = button.getBoundingClientRect();
+          const style = getComputedStyle(button);
+          return {
+            top: rect.top,
+            bottom: rect.bottom,
+            height: rect.height,
+            width: rect.width,
+            text: button.textContent.trim(),
+            scrollWidth: button.scrollWidth,
+            clientWidth: button.clientWidth,
+            textFits: button.scrollWidth <= button.clientWidth + 1,
+            letterSpacing: style.letterSpacing,
+            whiteSpace: style.whiteSpace,
+            fontSize: parseFloat(style.fontSize),
+            fontWeight: Number(style.fontWeight),
+            background: style.backgroundColor,
+            color: style.color,
+            ariaPressed: button.getAttribute("aria-pressed")
+          };
+        });
+        const style = getComputedStyle(row);
         return {
-          width: capsule.getBoundingClientRect().width,
-          height: capsule.getBoundingClientRect().height,
-          lineHeight: parseFloat(getComputedStyle(name).lineHeight),
-          whiteSpace: getComputedStyle(name).whiteSpace,
-          fontWeight: Number(getComputedStyle(name).fontWeight),
-          textFits: name.scrollWidth <= name.clientWidth + 1
+          top: card.top,
+          bottom: card.bottom,
+          statusKey: row.dataset.currentStatus,
+          height: card.height,
+          flexShrink: style.flexShrink,
+          minHeight: parseFloat(style.minHeight),
+          background: style.backgroundColor,
+          accent: getComputedStyle(row).borderRightColor,
+          name: {
+            width: nameRect.width,
+            height: nameRect.height,
+            bottom: nameRect.bottom,
+            lineHeight: parseFloat(getComputedStyle(name).lineHeight),
+            whiteSpace: getComputedStyle(name).whiteSpace,
+            fontSize: parseFloat(getComputedStyle(name).fontSize),
+            fontWeight: Number(getComputedStyle(name).fontWeight),
+            textFits: name.scrollWidth <= name.clientWidth + 1
+          },
+          status: { top: statusRect.top, bottom: statusRect.bottom, height: statusRect.height },
+          buttons
         };
       });
-      const buttons = rows.map(row => [...row.querySelectorAll(".att-status-btn")].map(button => ({
-        top: button.getBoundingClientRect().top,
-        width: button.getBoundingClientRect().width,
-        textFits: button.scrollWidth <= button.clientWidth + 1,
-        whiteSpace: getComputedStyle(button).whiteSpace,
-        fontSize: parseFloat(getComputedStyle(button).fontSize),
-        fontWeight: Number(getComputedStyle(button).fontWeight)
-      })));
       return {
         viewport: document.documentElement.clientWidth,
         document: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
         screen: screen.getBoundingClientRect().width,
         screenOverflowX: getComputedStyle(screen).overflowX,
-        names,
-        buttons,
-        cards: rows.map(row => row.getBoundingClientRect().height)
+        list: { clientHeight: list.clientHeight, scrollHeight: list.scrollHeight, overflowY: getComputedStyle(list).overflowY },
+        stats: [...document.querySelectorAll("#liveStatsBar .att-stat-btn")].map(button => ({
+          status: button.dataset.filterStatus,
+          background: getComputedStyle(button).backgroundColor,
+          color: getComputedStyle(button).color,
+          border: getComputedStyle(button).borderTopColor
+        })),
+        cards
       };
     });
     expect(result.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(result.viewport + 1);
     expect(result.screenOverflowX, "attendance screen must contain horizontal overflow").toBe("hidden");
-    expect(result.names.every(name => name.whiteSpace === "nowrap" && name.fontWeight >= 800 && name.textFits), `long student names must fit one line at ${width}px: ${JSON.stringify(result.names)}`).toBeTruthy();
-    expect(result.names.every(name => Math.abs(name.width - result.names[0].width) < 1), "name capsules must have one common width").toBeTruthy();
-    expect(result.buttons.every(row => row.length === 6 && row.every(button => Math.abs(button.top - row[0].top) < 1 && button.whiteSpace === "nowrap" && button.fontWeight >= 800 && button.fontSize >= (width <= 360 ? 10 : 10.5) && button.textFits)), `six status buttons must fit one row at ${width}px with the required font size`).toBeTruthy();
-    expect(result.cards.every(height => Math.abs(height - result.cards[0]) < 1), "all student cards must have a common height").toBeTruthy();
+    expect(result.list.overflowY).toBe("auto");
+    expect(result.list.scrollHeight, "the student list must scroll rather than compress its cards").toBeGreaterThan(result.list.clientHeight);
+    expect(result.cards.length).toBe(6);
+    expect(result.cards.every(card => card.flexShrink === "0" && card.height >= 98), `student cards must not shrink vertically at ${width}px: ${JSON.stringify(result.cards.map(card => ({height:card.height,flexShrink:card.flexShrink}))) }`).toBeTruthy();
+    expect(result.cards.every(card =>
+      card.name.whiteSpace === "nowrap" &&
+      card.name.fontWeight >= 800 &&
+      card.name.textFits &&
+      card.name.bottom < card.status.top &&
+      card.status.bottom <= card.bottom - 4
+    ), `every full student name must remain on one visible line above the status row at ${width}px: ${JSON.stringify(result.cards.map(card => ({cardHeight:card.height,flexShrink:card.flexShrink,nameWidth:card.name.width,nameFont:card.name.fontSize,nameFits:card.name.textFits,nameBottom:card.name.bottom,statusTop:card.status.top,statusBottom:card.status.bottom,cardBottom:card.bottom})))}`).toBeTruthy();
+    expect(result.cards.every(card => card.status.height >= 36 && card.buttons.length === 6 &&
+      card.buttons.every(button =>
+        Math.abs(button.top - card.buttons[0].top) <= 1.5 &&
+        button.height >= 35 &&
+        button.whiteSpace === "nowrap" &&
+        button.fontWeight >= 800 &&
+        button.fontSize >= 10.5 &&
+        button.textFits
+      )
+    ), `six status controls must remain readable in exactly one row at ${width}px: ${JSON.stringify({statusHeight:result.cards[0]?.status.height,buttons:result.cards[0]?.buttons.map(button => ({text:button.text,top:button.top,height:button.height,width:button.clientWidth,scroll:button.scrollWidth,textFits:button.textFits,font:button.fontSize,weight:button.fontWeight,whiteSpace:button.whiteSpace,letterSpacing:button.letterSpacing}))})}`).toBeTruthy();
+
+    const cardBackgrounds = new Set(result.cards.map(card => card.background));
+    const statusAccents = new Set(result.cards.map(card => card.accent));
+    const activeButtonBackgrounds = new Set(result.cards.map(card => card.buttons.find(button => button.ariaPressed === "true")?.background));
+    expect(cardBackgrounds.size).toBe(5, "present and excused share green while the other four statuses remain distinct");
+    expect(statusAccents.size).toBe(5, "present and excused share green while the other four statuses keep distinct accents");
+    expect(activeButtonBackgrounds.size).toBe(5, "present and excused share the same solid green active color");
+    expect(result.cards.map(card => card.accent)).toEqual([
+      "rgb(0, 139, 100)", "rgb(47, 67, 86)", "rgb(217, 119, 6)",
+      "rgb(220, 38, 38)", "rgb(147, 51, 234)", "rgb(0, 139, 100)"
+    ]);
+    expect(result.stats.map(stat => stat.background)).toEqual([
+      "rgb(220, 245, 234)", "rgb(226, 232, 240)", "rgb(255, 237, 213)",
+      "rgb(254, 226, 226)", "rgb(243, 232, 255)", "rgb(220, 245, 234)"
+    ]);
+    expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
+      "active status labels must stay white and legible").toBeTruthy();
   }
+
+  const previewDir = path.join(__dirname, "..", "test-results", "attendance-entry-gemini-reference");
+  fs.mkdirSync(previewDir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-390-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-320-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-390-dark.png"), fullPage: true, animations: "disabled" });
+  await page.close();
+});
+
+test("selecting a status paints the full student card, right accent and active control", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(fixtureHtml(false));
+  const helperStart = source.indexOf("function attendanceStatusButtonClass(");
+  const helperEnd = source.indexOf("let attendanceRenderedSnapshot", helperStart);
+  const statusStart = source.indexOf("function setStudentStatus(");
+  const statusEnd = source.indexOf("function undoLastAttendanceChange()", statusStart);
+  expect(helperStart).toBeGreaterThanOrEqual(0);
+  expect(helperEnd).toBeGreaterThan(helperStart);
+  expect(statusStart).toBeGreaterThanOrEqual(0);
+  expect(statusEnd).toBeGreaterThan(statusStart);
+  const helper = source.slice(helperStart, helperEnd);
+  const implementation = source.slice(statusStart, statusEnd);
+
+  await page.evaluate(({ helper, implementation, studentName }) => {
+    window.selectedClass = "9/1";
+    window.currentAttendanceRecord = { [studentName]: "present" };
+    window.attendanceUndoStack = [];
+    window.attendanceDirty = false;
+    window.updateLiveStats = () => {};
+    const setStudentStatus = new Function(helper + "\n" + implementation + "\nreturn setStudentStatus;")();
+    const row = document.querySelector('#studentsListContainer .student-row[data-student="' + CSS.escape(studentName) + '"]');
+    row.querySelectorAll(".att-status-btn").forEach(button => {
+      button.addEventListener("click", () => setStudentStatus(studentName, button.dataset.status));
+    });
+  }, { helper, implementation, studentName: longName });
+
+  const row = page.locator("#studentsListContainer .student-row").first();
+  const expected = {
+    present: ["rgb(244, 251, 248)", "rgb(0, 139, 100)", "rgb(0, 139, 100)"],
+    absent: ["rgb(248, 250, 252)", "rgb(47, 67, 86)", "rgb(47, 67, 86)"],
+    late: ["rgb(255, 251, 245)", "rgb(217, 119, 6)", "rgb(217, 119, 6)"],
+    escape: ["rgb(254, 248, 248)", "rgb(220, 38, 38)", "rgb(220, 38, 38)"],
+    outside: ["rgb(252, 249, 255)", "rgb(147, 51, 234)", "rgb(147, 51, 234)"],
+    excused: ["rgb(244, 251, 248)", "rgb(0, 139, 100)", "rgb(0, 139, 100)"]
+  };
+
+  for (const status of statuses.map(([key]) => key)) {
+    await row.locator('[data-status="' + status + '"]').click();
+    await expect(row).toHaveAttribute("data-current-status", status);
+    await expect.poll(async () => row.evaluate(card => {
+      const active = card.querySelector(".att-status-btn.is-active");
+      return {
+        background: getComputedStyle(card).backgroundColor,
+        accent: getComputedStyle(card).borderRightColor,
+        activeBackground: getComputedStyle(active).backgroundColor,
+        activeColor: getComputedStyle(active).color,
+        activePressed: active.getAttribute("aria-pressed")
+      };
+    }), { timeout: 1500 }).toEqual({
+      background: expected[status][0],
+      accent: expected[status][1],
+      activeBackground: expected[status][2],
+      activeColor: "rgb(255, 255, 255)",
+      activePressed: "true"
+    });
+  }
+
   await page.close();
 });
 
@@ -139,16 +282,19 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
       backBg: getComputedStyle(document.querySelector(".att-back-btn")).backgroundColor,
       backText: getComputedStyle(document.querySelector(".att-back-btn")).color,
       backBorder: getComputedStyle(document.querySelector(".att-back-btn")).borderTopColor,
-      title: getComputedStyle(document.querySelector(".att-panel-heading h3")).color
+      title: getComputedStyle(document.querySelector(".att-panel-heading h3")).color,
+      cardBackgrounds: [...document.querySelectorAll("#studentsListContainer .student-row")].map(row => getComputedStyle(row).backgroundColor),
+      cardAccents: [...document.querySelectorAll("#studentsListContainer .student-row")].map(row => getComputedStyle(row).borderRightColor),
+      transitions: getComputedStyle(document.querySelector(".student-row")).transitionProperty
     };
   });
-  expect(colors.name).toBe("rgb(248, 250, 252)");
+  expect(colors.name).toBe("rgb(255, 255, 255)");
   expect(colors.capsule).toContain("linear-gradient");
   expect(colors.activeText).toBe("rgb(255, 255, 255)");
   expect(colors.activeBg).toBe("rgb(5, 150, 105)");
   expect(colors.inactiveText).toBe("rgb(167, 243, 208)");
   expect(colors.footerPosition).toBe("sticky");
-  expect(colors.footerBg).toBe("rgb(30, 41, 59)");
+  expect(colors.footerBg).toBe("rgba(30, 41, 59, 0.98)");
   expect(colors.footerBottomPadding).toBeGreaterThanOrEqual(16);
   expect(colors.undoBg).toBe("rgb(51, 65, 85)");
   expect(colors.periodBg).toBe("rgb(51, 65, 85)");
@@ -157,6 +303,11 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
   expect(colors.backText).toBe("rgb(241, 245, 249)");
   expect(colors.backBorder).toBe("rgb(71, 85, 105)");
   expect(colors.title).toBe("rgb(248, 250, 252)");
+  expect(new Set(colors.cardBackgrounds).size).toBe(5);
+  expect(colors.cardBackgrounds[5]).toBe(colors.cardBackgrounds[0]);
+  expect(new Set(colors.cardAccents).size).toBe(5);
+  expect(colors.cardAccents[5]).toBe(colors.cardAccents[0]);
+  expect(colors.transitions).toContain("background-color");
   await page.close();
 });
 
