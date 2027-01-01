@@ -1061,6 +1061,12 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     , undefined, { timeout: 30000 });
 
     await page.evaluate(() => {
+      // These browser-only visual checks intentionally bypass PIN authentication
+      // and use a synthetic, read-only data fixture. Put the shell in its normal
+      // post-login layout state before asserting that module screens are visible.
+      document.body.classList.remove("login-mode");
+      document.getElementById("loginView")?.classList.add("hidden");
+
       // Fix only the clock used for period-status rendering. CI may run after
       // 22:00 in Muscat; deriving periods from that wall clock can wrap periods
       // 7–8 past midnight and turn future lessons into false missed lessons.
