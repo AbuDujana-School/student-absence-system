@@ -1,6 +1,6 @@
 import { authorizeReportMode, isValidIsoDate, filterAttendanceRecordMap, filterBehaviorRecordMap, behaviorTypesFromRecord, areClassesAllowed, applyReportsEntryPermissions, filterNoticeHistoryRows } from "./report_policy.ts";
 import { buildNoticeCandidates, validateNoticeIssueItem, NOTICE_ATTENDANCE_TYPES, NOTICE_BEHAVIOR_TYPES, NOTICE_TYPES } from "./notice_policy.ts";
-import { fetchNoticeRowsForClasses } from "./notice_issue_fetch.ts";
+import { fetchNoticeRowsForClasses, fetchNoticeRowsForRangeIfSmall } from "./notice_issue_fetch.ts";
 import { awardWeeklyCompetitionPoints, rankCompetitionTeamsByAccumulatedPoints, buildTeamRates, calculateRelativeCompetitionScores, getSchoolDays, getSchoolWeekRange, isCompleteSchoolWeekRange, isCompetitionWeeklyCutoffReached, getCompetitionMonthRange } from "./competition_policy.ts";
 import { buildCompetitionTeams, findCompetitionClassesOutsidePersonalScope, projectCompetitionTeam } from "./competition_team_policy.ts";
 import { projectCompetitionClassComparison } from "./competition_response_policy.ts";
@@ -2873,31 +2873,49 @@ async function handle(req: Request) {
       if (useBehavior && (!behaviorClasses.length || !areClassesAllowed(behaviorClasses, [...allowedBehavior]))) return reply(403, { error: "توجد صفوف سلوك خارج نطاق صلاحياتك." });
       const noticeClasses = [...new Set([...attendanceClasses, ...behaviorClasses])];
       if (!noticeClasses.length) return reply(400, { error: "حدد صفاً واحداً على الأقل." });
-      const firstYear = Number(rangeFrom.slice(0, 4)), lastYear = Number(rangeTo.slice(0, 4));
-      const yearJobs = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => {
-        const year = firstYear + index;
-        return {
-          year,
-          from: year === firstYear ? rangeFrom : year + "-01-01",
-          to: year === lastYear ? rangeTo : year + "-12-31",
+      let attendanceRangeRows: any[] | null, behaviorRangeRows: any[] | null;
+      try {
+        // Use a single multi-year query when the full selected history is small.
+        // Larger ranges retain the established per-year/per-class safety path.
+        [attendanceRangeRows, behaviorRangeRows] = await Promise.all([
+          fetchNoticeRowsForRangeIfSmall(db, "attendance", attendanceClasses, rangeFrom, rangeTo),
+          fetchNoticeRowsForRangeIfSmall(db, "behaviors", behaviorClasses, rangeFrom, rangeTo),
+        ]);
+      } catch (error) {
+        return reply(500, { error: error instanceof Error ? error.message : "تعذر قراءة السجلات." });
+      }
+      const attendanceRows: any[] = attendanceRangeRows ?? [], behaviorRows: any[] = behaviorRangeRows ?? [];
+      const loadErrors: Error[] = [];
+      if (attendanceRangeRows === null || behaviorRangeRows === null) {
+        const firstYear = Number(rangeFrom.slice(0, 4)), lastYear = Number(rangeTo.slice(0, 4));
+        const yearJobs = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => {
+          const year = firstYear + index;
+          return {
+            year,
+            from: year === firstYear ? rangeFrom : year + "-01-01",
+            to: year === lastYear ? rangeTo : year + "-12-31",
+          };
+        });
+        let yearCursor = 0;
+        const loadYearWorker = async () => {
+          while (yearCursor < yearJobs.length) {
+            const job = yearJobs[yearCursor++];
+            try {
+              const [a, b] = await Promise.all([
+                attendanceRangeRows === null
+                  ? fetchNoticeRowsForClasses(db, "attendance", attendanceClasses, job.from, job.to, job.year)
+                  : Promise.resolve([]),
+                behaviorRangeRows === null
+                  ? fetchNoticeRowsForClasses(db, "behaviors", behaviorClasses, job.from, job.to, job.year)
+                  : Promise.resolve([]),
+              ]);
+              attendanceRows.push(...a);
+              behaviorRows.push(...b);
+            } catch (error) { loadErrors.push(error instanceof Error ? error : new Error("تعذر قراءة السجلات.")); }
+          }
         };
-      });
-      const attendanceRows: any[] = [], behaviorRows: any[] = [], loadErrors: Error[] = [];
-      let yearCursor = 0;
-      const loadYearWorker = async () => {
-        while (yearCursor < yearJobs.length) {
-          const job = yearJobs[yearCursor++];
-          try {
-            const [a, b] = await Promise.all([
-              fetchNoticeRowsForClasses(db, "attendance", attendanceClasses, job.from, job.to, job.year),
-              fetchNoticeRowsForClasses(db, "behaviors", behaviorClasses, job.from, job.to, job.year),
-            ]);
-            attendanceRows.push(...a);
-            behaviorRows.push(...b);
-          } catch (error) { loadErrors.push(error instanceof Error ? error : new Error("تعذر قراءة السجلات.")); }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(3, yearJobs.length) }, () => loadYearWorker()));
+        await Promise.all(Array.from({ length: Math.min(3, yearJobs.length) }, () => loadYearWorker()));
+      }
       if (loadErrors.length) return reply(500, { error: loadErrors[0].message });
       const { data: historyRows, error: historyError } = await db.from("student_affairs_notice_issues").select("class_name,student_name,issue_number,issued_on,events").in("class_name", noticeClasses).lte("issued_on", issuedOn).order("issued_at", { ascending: true }).limit(10000);
       if (historyError) return reply(500, { error: "تعذر تحميل سجل التنبيهات للتحقق من الإصدار." });
