@@ -161,7 +161,7 @@ Deno.test("notice range reader batches a complete multi-year range in one query"
   ];
   const db = mockDb([{ data: rows, error: null, count: rows.length }]);
   const result = await fetchNoticeRowsForRangeIfSmall(db, "behaviors", classes, "2000-01-01", "2027-01-01");
-  assertEquals(result, rows);
+  assertEquals(result, [rows[2], rows[0], rows[1]]);
   assertEquals(db.calls.length, 1);
   assertEquals(db.calls[0].in, { column: "class_name", values: classes });
   assertEquals(db.calls[0].gte, { column: "date_str", value: "2000-01-01" });
