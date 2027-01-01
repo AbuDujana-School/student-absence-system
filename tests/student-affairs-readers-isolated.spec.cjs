@@ -241,9 +241,9 @@ test("notice class checklist supports multi-select and retains team target selec
 
 test("notice preview scans synthetic rows without issuing official notices", async ({ page }) => {
   const traffic = await openIsolatedApp(page);
-  // Keep this synthetic preview fixture within one calendar year so the
-  // notice scanner creates one request even when CI runs across New Year's midnight.
-  const dates = { issueDate: "2026-12-31", from: "2026-12-29" };
+  // Cross the calendar-year boundary: the authorized class must still be
+  // scanned with one full-range request, not one request per year.
+  const dates = { issueDate: "2027-01-01", from: "2026-12-31" };
   await page.evaluate(async ({ issueDate, from }) => {
     saReportPermissions = {
       role: "admin", can_read_attendance: true, can_read_behavior: false,
@@ -270,6 +270,8 @@ test("notice preview scans synthetic rows without issuing official notices", asy
   expect(scans).toHaveLength(1);
   expect(scans[0].attendance_classes).toEqual(["QA_ONLY_CLASS"]);
   expect(scans[0].behavior_classes).toEqual([]);
+  expect(scans[0].from).toBe("2026-12-31");
+  expect(scans[0].to).toBe("2027-01-01");
   expect(history).toHaveLength(1);
   expect(history[0].notice_classes).toEqual(["QA_ONLY_CLASS"]);
   await expect(page.locator("#saNoticePreviewPanel")).not.toHaveClass(/hidden/);
