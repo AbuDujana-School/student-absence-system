@@ -137,7 +137,7 @@ test("attendance cards keep the full name row and six readable one-line status c
         button.height >= 35 &&
         button.whiteSpace === "nowrap" &&
         button.fontWeight >= 800 &&
-        button.fontSize >= (width <= 360 ? 10 : 10.5) &&
+        button.fontSize >= (width <= 360 ? 10.5 : 10.5) &&
         button.textFits
       )
     ), `six status controls must remain readable in exactly one row at ${width}px`).toBeTruthy();
