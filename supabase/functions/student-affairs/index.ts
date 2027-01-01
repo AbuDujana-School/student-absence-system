@@ -1676,7 +1676,7 @@ if (body?.action === "admin_save_student_roster") {
       return reply(200, { teachers, events: verifiedEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" });
     } catch (error) {
       console.error("Student Affairs activity report failed:", error);
-      return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
+      return reply(500, { error: "تعذر تحميل سجل مراقبة الأداء. حاول مرة أخرى." });
     }
   }
   if (body?.action === "admin_create_beneficiary") {
@@ -3181,7 +3181,7 @@ if (body?.action === "admin_save_student_roster") {
           fetchNoticeRowsForRangeIfSmall(db, "behaviors", behaviorClasses, rangeFrom, rangeTo),
         ]);
       } catch (error) {
-        return reply(500, { error: error instanceof Error ? error.message : "تعذر قراءة السجلات." });
+        return reply(500, { error: "تعذر قراءة السجلات. حاول مرة أخرى." });
       }
       const attendanceRows: any[] = attendanceRangeRows ?? [], behaviorRows: any[] = behaviorRangeRows ?? [];
       const loadErrors: Error[] = [];
@@ -3215,7 +3215,7 @@ if (body?.action === "admin_save_student_roster") {
         };
         await Promise.all(Array.from({ length: Math.min(3, yearJobs.length) }, () => loadYearWorker()));
       }
-      if (loadErrors.length) return reply(500, { error: loadErrors[0].message });
+      if (loadErrors.length) return reply(500, { error: "تعذر قراءة بعض السجلات للفترة المحددة. حاول مرة أخرى." });
       const { data: historyRows, error: historyError } = await db.from("student_affairs_notice_issues").select("class_name,student_name,issue_number,issued_on,events").in("class_name", noticeClasses).lte("issued_on", issuedOn).order("issued_at", { ascending: true }).limit(10000);
       if (historyError) return reply(500, { error: "تعذر تحميل سجل التنبيهات للتحقق من الإصدار." });
       if ((historyRows || []).length >= 10000) return reply(413, { error: "سجل التنبيهات تجاوز الحد الآمن للتحقق. لم يتم إصدار أي تنبيه." });
