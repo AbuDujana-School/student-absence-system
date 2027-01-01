@@ -1258,27 +1258,71 @@ jobs:
             records jsonb NOT NULL DEFAULT '{}'::jsonb,
             updated_at timestamptz NOT NULL DEFAULT now()
           );
+          CREATE TABLE public.teachers (
+            name text PRIMARY KEY,
+            role text NOT NULL,
+            permissions jsonb NOT NULL DEFAULT '{}'::jsonb,
+            pin_hash text,
+            pin_salt text,
+            must_change_pin boolean NOT NULL DEFAULT false
+          );
+          CREATE TABLE public.school_settings (
+            key text PRIMARY KEY,
+            value jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY,
+            date_str text NOT NULL,
+            day_num text NOT NULL,
+            period integer NOT NULL,
+            class_name text NOT NULL,
+            subject text,
+            teacher_name text,
+            reported_by text NOT NULL,
+            status text NOT NULL,
+            reviewed_by text,
+            reviewed_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
           ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.behaviors ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
-            ON public.classes, public.students, public.attendance, public.behaviors
+            ON public.classes, public.students, public.attendance, public.behaviors,
+               public.teachers, public.school_settings, public.duty_reports
             TO anon, authenticated;
-          GRANT ALL ON public.classes, public.students, public.attendance, public.behaviors TO service_role;
+          GRANT ALL ON public.classes, public.students, public.attendance, public.behaviors,
+            public.teachers, public.school_settings, public.duty_reports TO service_role;
           CREATE POLICY public_all_classes ON public.classes FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_students ON public.students FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_attendance ON public.attendance FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_behaviors ON public.behaviors FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           INSERT INTO public.classes VALUES ('10/1');
           INSERT INTO public.students VALUES ('10/1', 'write-lockdown-test-student');
           INSERT INTO public.attendance(record_key,date_str,class_name,period,teacher_name,records)
             VALUES ('write-lockdown-attendance','2026-12-03','10/1',1,'test-teacher','{"test":"present"}');
           INSERT INTO public.behaviors(record_key,date_str,class_name,period,teacher_name,records)
             VALUES ('write-lockdown-behavior','2026-12-03','10/1',1,'test-teacher','{"test":"positive"}');
+          INSERT INTO public.teachers(name,role,permissions,pin_hash,pin_salt,must_change_pin)
+            VALUES ('write-lockdown-teacher','teacher','{"duty":true}','a-test-hash','a-test-salt',false);
+          INSERT INTO public.school_settings(key,value)
+            VALUES ('write-lockdown-setting','{"synthetic":true}');
+          INSERT INTO public.duty_reports(id,date_str,day_num,period,class_name,reported_by,status,created_at)
+            VALUES ('write-lockdown-duty','2026-12-03','الأربعاء',1,'10/1','write-lockdown-teacher','pending','2026-12-03T07:30:00Z');
           SQL
       - name: Apply public school-data write lockdown migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
       - name: Verify read access, denied browser writes, service-role access, and row preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
+      - name: Apply sensitive teacher, settings, and duty-report access lockdown
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101010000_revoke_public_teacher_duty_settings_access.sql
+      - name: Verify sensitive tables deny browser roles without changing stored rows
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_sensitive_tables_lockdown.sql
