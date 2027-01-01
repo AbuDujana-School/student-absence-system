@@ -209,7 +209,7 @@ RETURNS integer
 LANGUAGE sql
 AS $function$ SELECT 1 $function$;
 
-DO $$
+DO $qa_future_public_objects$
 DECLARE
   v_table oid := 'public.qa_future_public_table'::regclass;
   v_sequence oid := 'public.qa_future_public_sequence'::regclass;
@@ -264,4 +264,4 @@ BEGIN
       RAISE EXCEPTION 'Future public table inherited MAINTAIN by browser roles';
     END IF;
   END IF;
-END $;
+END $qa_future_public_objects$;
