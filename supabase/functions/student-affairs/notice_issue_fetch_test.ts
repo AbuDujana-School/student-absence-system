@@ -51,7 +51,7 @@ Deno.test("notice reader batches the authorized classes when the combined result
   assertEquals(db.calls[0].in, { column: "class_name", values: classes });
   assertEquals(db.calls[0].gte, { column: "date_str", value: "2026-01-01" });
   assertEquals(db.calls[0].lte, { column: "date_str", value: "2026-12-31" });
-  assertEquals(db.calls[0].limit, 5000);
+  assertEquals(db.calls[0].limit, 1000);
   assertEquals(db.calls[0].selectOptions, { count: "exact" });
   assertEquals(db.calls[0].orders.map((item: any) => item.column), ["date_str", "class_name", "record_key"]);
 });
@@ -170,32 +170,44 @@ Deno.test("notice range reader batches a complete multi-year range in one query"
 });
 
 Deno.test("notice range reader preserves the per-class per-year ceiling across multiple years", async () => {
-  const rows = [
-    ...Array.from({ length: 2500 }, (_, index) => ({ class_name: "9/1", date_str: "2026-12-31", record_key: "a-" + index })),
-    ...Array.from({ length: 2500 }, (_, index) => ({ class_name: "9/1", date_str: "2027-01-01", record_key: "b-" + index })),
-  ];
-  const db = mockDb([{ data: rows, error: null, count: 5000 }]);
+  const page = (start: number, end: number, date: string) => Array.from({ length: end - start + 1 }, (_, offset) => ({
+    class_name: "9/1", date_str: date, record_key: "k-" + String(start + offset).padStart(4, "0"),
+  }));
+  const db = mockDb([
+    { data: page(1, 1000, "2026-12-31"), error: null, count: 5000 },
+    { data: page(1001, 2000, "2026-12-31"), error: null },
+    { data: [...page(2001, 2500, "2026-12-31"), ...page(2501, 3000, "2027-01-01")], error: null },
+    { data: page(3001, 4000, "2027-01-01"), error: null },
+    { data: page(4001, 5000, "2027-01-01"), error: null },
+  ]);
   const result = await fetchNoticeRowsForRangeIfSmall(db, "attendance", ["9/1"], "2000-01-01", "2027-01-01");
   assertEquals(result?.length, 5000);
-  assertEquals(db.calls.length, 1);
+  assertEquals(db.calls.length, 5);
+  assertEquals(db.calls[1].gt, { column: "record_key", value: "k-1000" });
 });
 
 Deno.test("notice range reader rejects one class reaching its annual limit", async () => {
-  const rows = Array.from({ length: 5000 }, (_, index) => ({
-    class_name: "9/1", date_str: "2026-11-20", record_key: "a-" + index,
+  const page = (start: number, end: number) => Array.from({ length: end - start + 1 }, (_, offset) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "k-" + String(start + offset).padStart(4, "0"),
   }));
-  const db = mockDb([{ data: rows, error: null, count: 5000 }]);
+  const db = mockDb([
+    { data: page(1, 1000), error: null, count: 5000 },
+    { data: page(1001, 2000), error: null },
+    { data: page(2001, 3000), error: null },
+    { data: page(3001, 4000), error: null },
+    { data: page(4001, 5000), error: null },
+  ]);
   await assertRejects(
     () => fetchNoticeRowsForRangeIfSmall(db, "behaviors", ["9/1"], "2000-01-01", "2027-01-01"),
     Error,
     "بلغت سجلات أحد الصفوف الحد الأقصى في سنة 2026",
   );
-  assertEquals(db.calls.length, 1);
+  assertEquals(db.calls.length, 5);
 });
 
 Deno.test("notice range reader returns null for large, incomplete, or uncounted ranges", async () => {
   const classes = ["9/1", "9/2"];
-  const fullLimit = Array.from({ length: 5000 }, (_, index) => ({ class_name: "9/1", date_str: "2026-01-01", record_key: "a-" + index }));
+  const fullLimit = Array.from({ length: 1000 }, (_, index) => ({ class_name: "9/1", date_str: "2026-01-01", record_key: "a-" + index }));
   const tooLarge = mockDb([{ data: fullLimit, error: null, count: 5001 }]);
   assertEquals(await fetchNoticeRowsForRangeIfSmall(tooLarge, "attendance", classes, "2000-01-01", "2027-01-01"), null);
   const incomplete = mockDb([{ data: fullLimit.slice(0, 100), error: null, count: 5000 }]);
