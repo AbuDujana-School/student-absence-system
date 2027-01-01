@@ -2883,10 +2883,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const pending=pendingCrossDutyMovement;
     if(!pending)return false;
     const planned=buildCrossDutyMovementPlan(pending.source,pending.target,pending.operationType,pending.displacedDestination);
+    const summary=root?.querySelector('#edm-ie-cross-duty-summary');
     if(!planned.ok){
       pending.plan=null;
-      const summary=root?.querySelector('#edm-ie-cross-duty-summary');
-      if(summary)summary.innerHTML='<p style="margin:8px 0;padding:9px;border-radius:9px;background:#fff1f2;color:#9f1239">'+esc(planned.reason||'تعذر إعداد الحركة.')+'</p>';
+      if(summary){
+        const message=document.createElement('p');
+        message.style.cssText='margin:8px 0;padding:9px;border-radius:9px;background:#fff1f2;color:#9f1239';
+        message.textContent=String(planned.reason||'تعذر إعداد الحركة.');
+        summary.replaceChildren(message);
+      }
       const confirm=root?.querySelector('[data-cross-duty-confirm]');
       if(confirm)confirm.disabled=true;
       if(planned.requiresChoice&&pending.target.kind==='committee'){
@@ -2897,15 +2902,31 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     pending.plan=planned;
     const seat=planned.seatChange;
-    const seatSummary=seat?'مقعد اللجنة '+esc(seat.uid)+' ('+esc(seat.slot)+') ← '+esc(planned.afterTeacherName||planned.sourceTeacherId):'لا يوجد مقعد لجنة ضمن العملية';
-    const ledgerSummary=planned.ledgerDeltas.map(delta=>
-      esc(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+' · '+esc(delta.key)+
-      ' · '+(delta.before?'إزالة':'إضافة')+(delta.after?' ثم تحديث':'')
-    ).join('<br>');
-    const summary=root?.querySelector('#edm-ie-cross-duty-summary');
-    if(summary)summary.innerHTML='<div style="margin-top:10px;padding:10px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;color:#064e3b">'+
-      '<strong>معاينة نقل التكليف</strong><p>'+seatSummary+'</p><p>'+ledgerSummary+'</p>'+
-      '<p>مصدر الحفظ الذري: المسودة + الاحتياط + مراقبو الدور · إصدار '+esc(planned.revision)+'</p></div>';
+    if(summary){
+      const box=document.createElement('div');
+      box.style.cssText='margin-top:10px;padding:10px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;color:#064e3b';
+      const title=document.createElement('strong');
+      title.textContent='معاينة نقل التكليف';
+      box.append(title);
+
+      const seatLine=document.createElement('p');
+      seatLine.textContent=seat
+        ? 'مقعد اللجنة '+String(seat.uid)+' ('+String(seat.slot)+') ← '+String(planned.afterTeacherName||planned.sourceTeacherId)
+        : 'لا يوجد مقعد لجنة ضمن العملية';
+      box.append(seatLine);
+
+      for(const delta of planned.ledgerDeltas){
+        const ledgerLine=document.createElement('p');
+        ledgerLine.textContent=(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+' · '+String(delta.key)+
+          ' · '+(delta.before?'إزالة':'إضافة')+(delta.after?' ثم تحديث':'');
+        box.append(ledgerLine);
+      }
+
+      const versionLine=document.createElement('p');
+      versionLine.textContent='مصدر الحفظ الذري: المسودة + الاحتياط + مراقبو الدور · إصدار '+String(planned.revision);
+      box.append(versionLine);
+      summary.replaceChildren(box);
+    }
     const confirm=root?.querySelector('[data-cross-duty-confirm]');
     if(confirm){confirm.disabled=false;confirm.style.opacity='1';}
     return true;
@@ -2928,7 +2949,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const confirm=root?.querySelector('[data-cross-duty-confirm]');
       if(confirm)confirm.disabled=true;
       const summary=root?.querySelector('#edm-ie-cross-duty-summary');
-      if(summary)summary.innerHTML='';
+      if(summary)summary.replaceChildren();
       return true;
     }
     return false;
@@ -2946,38 +2967,124 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const sourceName=teacherName(rosterTeacher(source.teacherId));
     const dutyKindLabel=kind=>kind==='committee'?'اللجنة':kind==='reserve'?'الاحتياط':
       kind==='floor'?'مراقبة الدور':'تكليف';
-    let choices='',displaced='';
+    let choices=null,displaced='';
     if(target.kind==='committee'){
       const seat=movementSeat(target.uid,target.slot);
       if(!seat)return false;
       displaced=seat.row[seat.slot]?.id?teacherName(seat.row[seat.slot]):'';
       if(displaced){
-        choices='<div id="edm-ie-cross-duty-choices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
-          '<button type="button" data-cross-duty-mode="SWAP" style="padding:10px;border:1px solid #0f766e;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:900">SWAP — تبديل</button>'+
-          '<button type="button" data-cross-duty-mode="MOVE" style="padding:10px;border:1px solid #64748b;border-radius:9px;background:#f8fafc;color:#0f172a;font-weight:900">MOVE — نقل</button></div>'+
-          '<div id="edm-ie-cross-duty-displaced" style="display:none;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
-          '<strong>حدد وجهة '+esc(displaced)+' صراحةً:</strong>'+
-          '<button type="button" data-cross-duty-displaced="source-duty" style="display:block;margin-top:8px;padding:9px;border:1px solid #0f766e;border-radius:9px;background:#fff;color:#065f46;font-weight:900">إعادته إلى مجموعة المصدر</button>'+
-          '<button type="button" data-cross-duty-displaced="temporary-hold" style="display:block;margin-top:8px;padding:9px;border:1px solid #d97706;border-radius:9px;background:#fff;color:#92400e;font-weight:900">الحفظ المؤقت</button></div>';
+        choices=document.createElement('div');
+        choices.id='edm-ie-cross-duty-choices';
+        choices.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0';
+
+        const swap=document.createElement('button');
+        swap.type='button';
+        swap.dataset.crossDutyMode='SWAP';
+        swap.style.cssText='padding:10px;border:1px solid #0f766e;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:900';
+        swap.textContent='SWAP — تبديل';
+
+        const move=document.createElement('button');
+        move.type='button';
+        move.dataset.crossDutyMode='MOVE';
+        move.style.cssText='padding:10px;border:1px solid #64748b;border-radius:9px;background:#f8fafc;color:#0f172a;font-weight:900';
+        move.textContent='MOVE — نقل';
+        choices.append(swap,move);
+
+        const displacedOptions=document.createElement('div');
+        displacedOptions.id='edm-ie-cross-duty-displaced';
+        displacedOptions.style.cssText='display:none;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc';
+
+        const displacedLabel=document.createElement('strong');
+        displacedLabel.textContent='حدد وجهة '+String(displaced)+' صراحةً:';
+        displacedOptions.append(displacedLabel);
+
+        const sourceDuty=document.createElement('button');
+        sourceDuty.type='button';
+        sourceDuty.dataset.crossDutyDisplaced='source-duty';
+        sourceDuty.style.cssText='display:block;margin-top:8px;padding:9px;border:1px solid #0f766e;border-radius:9px;background:#fff;color:#065f46;font-weight:900';
+        sourceDuty.textContent='إعادته إلى مجموعة المصدر';
+
+        const temporaryHold=document.createElement('button');
+        temporaryHold.type='button';
+        temporaryHold.dataset.crossDutyDisplaced='temporary-hold';
+        temporaryHold.style.cssText='display:block;margin-top:8px;padding:9px;border:1px solid #d97706;border-radius:9px;background:#fff;color:#92400e;font-weight:900';
+        temporaryHold.textContent='الحفظ المؤقت';
+        displacedOptions.append(sourceDuty,temporaryHold);
+        choices.append(displacedOptions);
       }
     }
     pendingCrossDutyMovement={source:{...source},target:{...target},
       operationType:target.kind==='committee'&&displaced?'':'TRANSFER',
       displacedDestination:'',plan:null};
-    const dialog='<div id="edm-ie-cross-duty-dialog" role="presentation" style="position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px">'+
-      '<section role="dialog" aria-modal="true" aria-labelledby="edm-ie-cross-duty-title" style="width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl">'+
-      '<h3 id="edm-ie-cross-duty-title" style="font-size:18px;font-weight:900;margin:0 0 8px">نقل بين أنواع التكليف</h3>'+
-      '<p style="font-size:13px;line-height:1.8;color:#334155">المصدر: <strong>'+esc(sourceName||source.teacherId)+'</strong> · '+esc(dutyKindLabel(source.kind))+
-      '<br>الوجهة: <strong>'+esc(target.kind==='committee'?'لجنة رقم '+String(movementSeat(target.uid,target.slot)?.row?.committeeNum||target.uid):target.kind==='reserve'?'الاحتياط '+target.date+' · '+target.periodId:'مراقبة الدور '+target.date+' · '+target.periodId+' · '+target.subjectKey)+'</strong>'+
-      (displaced?'<br>شاغل المقعد الحالي: <strong>'+esc(displaced)+'</strong>':'')+'</p>'+
-      choices+'<div id="edm-ie-cross-duty-summary"></div>'+
-      '<div style="display:flex;gap:8px;justify-content:flex-start;margin-top:14px">'+
-      '<button type="button" data-cross-duty-confirm disabled style="padding:10px 16px;border:0;border-radius:9px;background:#0f766e;color:#fff;font-weight:900;opacity:.55">تأكيد وحفظ ذري للمسودة والسجلات</button>'+
-      '<button type="button" data-cross-duty-cancel style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800">إلغاء</button></div>'+
-      '<p style="font-size:11px;color:#64748b;margin:10px 0 0">لن يتغير التوزيع الرسمي أو موعد الاختبار. تحفظ الحركة مع سجلي الاحتياط ومراقبي الدور في معاملة واحدة.</p>'+
-      '</section></div>';
-    // nosemgrep: typescript.react.security.audit.react-unsanitized-method.react-unsanitized-method -- Dynamic dialog text and attributes are escaped by esc(); covered by test-exam-command-assets.cjs.
-    root?.insertAdjacentHTML('beforeend',dialog);
+
+    const dialog=document.createElement('div');
+    dialog.id='edm-ie-cross-duty-dialog';
+    dialog.setAttribute('role','presentation');
+    dialog.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px';
+
+    const panel=document.createElement('section');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','edm-ie-cross-duty-title');
+    panel.style.cssText='width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl';
+
+    const title=document.createElement('h3');
+    title.id='edm-ie-cross-duty-title';
+    title.style.cssText='font-size:18px;font-weight:900;margin:0 0 8px';
+    title.textContent='نقل بين أنواع التكليف';
+
+    const details=document.createElement('p');
+    details.style.cssText='font-size:13px;line-height:1.8;color:#334155';
+    const sourceLabel=document.createElement('strong');
+    sourceLabel.textContent=String(sourceName||source.teacherId);
+    const targetLabel=document.createElement('strong');
+    targetLabel.textContent=target.kind==='committee'
+      ? 'لجنة رقم '+String(movementSeat(target.uid,target.slot)?.row?.committeeNum||target.uid)
+      : target.kind==='reserve'
+        ? 'الاحتياط '+String(target.date)+' · '+String(target.periodId)
+        : 'مراقبة الدور '+String(target.date)+' · '+String(target.periodId)+' · '+String(target.subjectKey);
+    details.append(
+      document.createTextNode('المصدر: '),sourceLabel,
+      document.createTextNode(' · '+dutyKindLabel(source.kind)),
+      document.createElement('br'),
+      document.createTextNode('الوجهة: '),targetLabel
+    );
+    if(displaced){
+      const displacedLabel=document.createElement('strong');
+      displacedLabel.textContent=String(displaced);
+      details.append(document.createElement('br'),document.createTextNode('شاغل المقعد الحالي: '),displacedLabel);
+    }
+
+    const summary=document.createElement('div');
+    summary.id='edm-ie-cross-duty-summary';
+
+    const actions=document.createElement('div');
+    actions.style.cssText='display:flex;gap:8px;justify-content:flex-start;margin-top:14px';
+
+    const confirm=document.createElement('button');
+    confirm.type='button';
+    confirm.dataset.crossDutyConfirm='';
+    confirm.disabled=true;
+    confirm.style.cssText='padding:10px 16px;border:0;border-radius:9px;background:#0f766e;color:#fff;font-weight:900;opacity:.55';
+    confirm.textContent='تأكيد وحفظ ذري للمسودة والسجلات';
+
+    const cancel=document.createElement('button');
+    cancel.type='button';
+    cancel.dataset.crossDutyCancel='';
+    cancel.style.cssText='padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800';
+    cancel.textContent='إلغاء';
+    actions.append(confirm,cancel);
+
+    const note=document.createElement('p');
+    note.style.cssText='font-size:11px;color:#64748b;margin:10px 0 0';
+    note.textContent='لن يتغير التوزيع الرسمي أو موعد الاختبار. تحفظ الحركة مع سجلي الاحتياط ومراقبي الدور في معاملة واحدة.';
+
+    panel.append(title,details);
+    if(choices)panel.append(choices);
+    panel.append(summary,actions,note);
+    dialog.append(panel);
+    root?.append(dialog);
+
     if(!choices)compileCrossDutyMovement();
     return true;
   }
@@ -3859,33 +3966,94 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const existing=root?.querySelector('#edm-ie-cross-day-picker');
     existing?.remove();
     const teacher=rosterTeacher(targetTeacherId);
-    const items=choices.map(choice=>{
+    const items=document.createElement('div');
+
+    for(const choice of choices){
       const row=choice.row,occupant=choice.displaced;
       const committeeNumber=String(row.committeeNum??'').trim();
       const committee=committeeNumber?'لجنة رقم '+committeeNumber:
         String(row.committeeLabel||('لجنة '+row.uid));
       const stage=stageName(stageKey(row));
-      const status=occupant
-        ? '<small style="display:block;color:#9a3412;margin-top:3px">سيُنقل المراقب الحالي إلى الحفظ المؤقت: '+esc(teacherName(occupant))+'</small>'
-        : '<small style="display:block;color:#047857;margin-top:3px">مقعد شاغر</small>';
-      const warning=choice.warning
-        ? '<small style="display:block;color:#92400e;margin-top:3px">'+esc(choice.warning)+'</small>' : '';
-      return '<button type="button" data-editor-crossday-seat data-editor-crossday-uid="'+esc(choice.uid)+
-        '" data-editor-crossday-slot="'+esc(choice.slot)+'" style="display:block;width:100%;text-align:right;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;background:#fff;color:#0f172a;margin:6px 0">'+
-        '<strong>'+esc(committee)+' — '+esc(stage)+'</strong>'+
-        '<span style="display:block;font-size:12px;color:#475569;margin-top:3px">'+esc(row.subject||'المادة غير محددة')+
-        ' · '+esc(row.start||'وقت غير محدد')+'–'+esc(row.end||'')+
-        ' · '+(choice.slot==='inv1'?'المراقب الأول':'المراقب الثاني')+'</span>'+status+warning+'</button>';
-    }).join('');
-    const markup='<div id="edm-ie-cross-day-picker" role="presentation" style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px">'+
-      '<section role="dialog" aria-modal="true" aria-labelledby="edm-ie-cross-day-title" style="width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl">'+
-      '<h3 id="edm-ie-cross-day-title" style="font-size:18px;font-weight:900;color:#0f172a;margin:0 0 8px">اختيار لجنة في اليوم الآخر</h3>'+
-      '<p style="font-size:13px;line-height:1.7;color:#334155;margin:0 0 10px">سيُسند <strong>'+esc(teacherName(teacher))+'</strong> إلى مقعد تختاره بتاريخ <strong>'+esc(targetDate)+'</strong>. سيُفرغ مقعد المصدر بتاريخ '+esc(dateKey(rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''))?.date))+
-      '، وينتقل مراقبه السابق إلى الحفظ المؤقت. لا يتغير موعد الاختبار الرسمي.</p>'+
-      '<div>'+items+'</div>'+
-      '<div style="display:flex;justify-content:flex-start;gap:8px;margin-top:12px"><button type="button" data-editor-crossday-cancel style="border:1px solid #94a3b8;border-radius:9px;padding:8px 16px;background:#f8fafc;color:#0f172a">إلغاء</button></div></section></div>';
-    // nosemgrep: typescript.react.security.audit.react-unsanitized-method.react-unsanitized-method -- Dynamic cross-day text and attributes are escaped by esc(); covered by test-exam-command-assets.cjs.
-    root?.insertAdjacentHTML('beforeend',markup);
+
+      const button=document.createElement('button');
+      button.type='button';
+      button.setAttribute('data-editor-crossday-seat','');
+      button.setAttribute('data-editor-crossday-uid',String(choice.uid??''));
+      button.setAttribute('data-editor-crossday-slot',String(choice.slot??''));
+      button.style.cssText='display:block;width:100%;text-align:right;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;background:#fff;color:#0f172a;margin:6px 0';
+
+      const heading=document.createElement('strong');
+      heading.textContent=committee+' — '+stage;
+
+      const schedule=document.createElement('span');
+      schedule.style.cssText='display:block;font-size:12px;color:#475569;margin-top:3px';
+      schedule.textContent=String(row.subject||'المادة غير محددة')+
+        ' · '+String(row.start||'وقت غير محدد')+'–'+String(row.end||'')+
+        ' · '+(choice.slot==='inv1'?'المراقب الأول':'المراقب الثاني');
+      button.append(heading,schedule);
+
+      const status=document.createElement('small');
+      status.style.cssText='display:block;margin-top:3px';
+      if(occupant){
+        status.style.color='#9a3412';
+        status.textContent='سيُنقل المراقب الحالي إلى الحفظ المؤقت: '+String(teacherName(occupant));
+      }else{
+        status.style.color='#047857';
+        status.textContent='مقعد شاغر';
+      }
+      button.append(status);
+
+      if(choice.warning){
+        const warning=document.createElement('small');
+        warning.style.cssText='display:block;color:#92400e;margin-top:3px';
+        warning.textContent=String(choice.warning);
+        button.append(warning);
+      }
+      items.append(button);
+    }
+
+    const picker=document.createElement('div');
+    picker.id='edm-ie-cross-day-picker';
+    picker.setAttribute('role','presentation');
+    picker.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px';
+
+    const panel=document.createElement('section');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','edm-ie-cross-day-title');
+    panel.style.cssText='width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl';
+
+    const title=document.createElement('h3');
+    title.id='edm-ie-cross-day-title';
+    title.style.cssText='font-size:18px;font-weight:900;color:#0f172a;margin:0 0 8px';
+    title.textContent='اختيار لجنة في اليوم الآخر';
+
+    const description=document.createElement('p');
+    description.style.cssText='font-size:13px;line-height:1.7;color:#334155;margin:0 0 10px';
+    const teacherLabel=document.createElement('strong');
+    teacherLabel.textContent=String(teacherName(teacher));
+    const targetDateLabel=document.createElement('strong');
+    targetDateLabel.textContent=String(targetDate);
+    const sourceDate=dateKey(rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''))?.date);
+    description.append(
+      document.createTextNode('سيُسند '),teacherLabel,
+      document.createTextNode(' إلى مقعد تختاره بتاريخ '),targetDateLabel,
+      document.createTextNode('. سيُفرغ مقعد المصدر بتاريخ '+String(sourceDate)+
+        '، وينتقل مراقبه السابق إلى الحفظ المؤقت. لا يتغير موعد الاختبار الرسمي.')
+    );
+
+    const actions=document.createElement('div');
+    actions.style.cssText='display:flex;justify-content:flex-start;gap:8px;margin-top:12px';
+    const cancel=document.createElement('button');
+    cancel.type='button';
+    cancel.setAttribute('data-editor-crossday-cancel','');
+    cancel.style.cssText='border:1px solid #94a3b8;border-radius:9px;padding:8px 16px;background:#f8fafc;color:#0f172a';
+    cancel.textContent='إلغاء';
+    actions.append(cancel);
+
+    panel.append(title,description,items,actions);
+    picker.append(panel);
+    root?.append(picker);
     root?.querySelector('#edm-ie-cross-day-picker [data-editor-crossday-seat]')?.focus();
   }
   function matrixCardDropIssue(data,targetTeacherId,targetDate) {
