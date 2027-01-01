@@ -122,3 +122,43 @@ Read-only production metadata inspection on 2027-01-01 found:
 
 After the project receives the platform upgrade, re-read ACL grantors and privileges. If `anon` or `authenticated` still have `USAGE` on `net`, revoke only those roles after checking Database Webhooks and any platform integration dependencies; keep required server/platform roles intact. No pg_net, schema, grant, extension, webhook, or database object was changed during this inspection.
 
+## Teacher Push function JWT-setting drift and production smoke evidence
+
+A read-only comparison found an existing configuration drift:
+
+- Repository `supabase/config.toml` declares `[functions.teacher-push-subscriptions]` with `verify_jwt = false`.
+- Production currently has `teacher-push-subscriptions` version `11` with `verify_jwt = true`.
+- The browser module `teacher-lesson-notifications.js` sends the project publishable key in both `apikey` and `Authorization: Bearer` headers, and sends the separate school app-session token in `x-app-session`.
+- A free production smoke request used the same public-key header pattern and a synthetic unknown `x-app-session` token, requesting only `public_key`. The response was HTTP `401` with the function's Arabic invalid/expired teacher-session message. The Supabase Edge logs recorded one request on version `11` at `2027-01-01T19:43:41.422Z`, HTTP `401`.
+- The test therefore reached the Edge handler's app-session authorization path; the mismatch did not block this request at the JWT gateway.
+
+**Scope limitation:** no real teacher session, push subscription, public VAPID key response, test push, or notification delivery was exercised. This does not prove the full teacher notification workflow. No `verify_jwt` setting was changed. Preserve the production setting until a dedicated authorized test of authenticated subscription/history/control actions and the notification scheduler establishes the intended configuration.
+
+## v109 unauthenticated write-action denial smoke test
+
+A free GitHub Actions run on 2027-01-01 at 19:46:33–19:46:34 UTC sent eight requests to production `student-affairs v109`, each with the public publishable key but **without** an application-session Authorization header:
+
+- `admin_pin_sync`
+- `admin_rotate_pin`
+- `admin_force_rotate_pin`
+- `teacher_change_own_pin`
+- `teacher_rotate_own_pin`
+- `app_duty_report_write`
+- `admin_create_beneficiary`
+- `admin_rotate_beneficiary_pin`
+
+The five administrator/teacher PIN actions returned HTTP `403`; duty-report write and both beneficiary management actions returned HTTP `401`. The complete workflow succeeded: [run 53190094711](https://github.com/AbuDujana-School/student-absence-system/actions/runs/53190094711).
+
+This confirms the deployed handlers exist and reject unauthenticated callers before processing write payloads. No session was supplied, no school rows were inserted or updated, and no PIN or beneficiary operation ran.
+
+**Scope limitation:** this is a denial-path check only. It does not establish that authorized writes, review flows, or offline replays succeed.
+
+## SECURITY DEFINER function metadata check
+
+A read-only catalog audit on production counted 23 application `SECURITY DEFINER` functions across `public` (20) and `private` (3):
+
+- All 23 have an explicit `search_path` function configuration.
+- None grants `EXECUTE` to `PUBLIC`.
+- None grants `EXECUTE` to `anon` or `authenticated`.
+
+This finding covers application functions in the two schemas above only. It excludes extension-owned objects such as `net.http_*`, whose separate ACL risk is documented in the pg_net section. No function was invoked or modified.
