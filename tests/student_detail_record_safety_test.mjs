@@ -6,9 +6,11 @@ const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8"
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const feature = readFileSync(new URL("../student-detail-record.js", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const attendanceReader = readFileSync(new URL("../supabase/functions/student-affairs/attendance_report_fetch.ts", import.meta.url), "utf8");
+const behaviorReader = readFileSync(new URL("../supabase/functions/student-affairs/behavior_report_fetch.ts", import.meta.url), "utf8");
 
 test("student detail script is loaded after the final inline script, immediately before the real document end", () => {
-  const marker = '<script src="./student-detail-record.js?v=20261231-excused-1" defer></script>';
+  const marker = '<script src="./student-detail-record.js?v=20270101-report-range-1" defer></script>';
   const scriptPosition = indexHtml.indexOf(marker);
   const finalBodyPosition = indexHtml.toLowerCase().lastIndexOf("</body>");
   const previousScriptClosePosition = indexHtml.toLowerCase().lastIndexOf("</script>", scriptPosition - 1);
@@ -47,13 +49,23 @@ test("multi-student search locks mutable selection controls while results are lo
 });
 
 
-test("multi-class reports fall back per class only when the 5,000-row response cap is reached", () => {
-  assert.ok(feature.includes("if (a.length >= 5000 || b.length >= 5000)"));
-  assert.ok(feature.includes("for (const className of classNames)"));
-  assert.ok(feature.includes("attendance_classes: scope.attendance ? [className] : []"));
-  assert.ok(feature.includes("behavior_classes: scope.behavior ? [className] : []"));
-  assert.ok(feature.includes("classAttendance.length >= 5000 || classBehaviors.length >= 5000"));
-});
+test("student detail loads the full history in one report request using safe keyset readers", () => {
+  const start = feature.indexOf("const today = getOmanLocalDate();");
+  const end = feature.indexOf("// The deployed Student Affairs Edge Function supports up to 1,000 names", start);
+  assert.ok(start >= 0 && end > start);
+  const historyRead = feature.slice(start, end);
+  assert.equal((historyRead.match(/action: 'reports', report_mode: 'view'/g) || []).length, 1);
+  assert.match(historyRead, /const from = '2000-01-01';\s*const result = await saRequest\(\{\s*action: 'reports', report_mode: 'view',[\s\S]*?from, to: today\s*\}\);/);
+  assert.doesNotMatch(historyRead, /for\s*\(let year = 2000;/);
+  assert.doesNotMatch(historyRead, /a\.length >= 5000 \|\| b\.length >= 5000/);
+  for (const reader of [attendanceReader, behaviorReader]) {
+    assert.match(reader, /const PAGE_SIZE = 1000;/);
+    assert.match(reader, /const MAX_ROWS = 60000;/);
+    assert.match(reader, /count: "exact"/);
+    assert.match(reader, /order\("record_key",\s*\{\s*ascending:\s*true\s*\}\)/);
+    assert.match(reader, /\.gt\("record_key", cursor\)/);
+  }
+});;
 
 
 test("student selections are cleared when Student Affairs logs out or the principal session changes", () => {
