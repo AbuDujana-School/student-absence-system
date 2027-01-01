@@ -8448,14 +8448,16 @@ async function secureTeacherDirectoryUpsert(rows) {
       throw new Error("دفعة حسابات المستفيدين تحتوي اسماً مكرراً أو بيانات غير صالحة.");
     }
     seen.add(name);
+    const current = serverByName.get(name);
     const hashPresent = typeof row.pin_hash === "string" && row.pin_hash.length > 0;
     const saltPresent = typeof row.pin_salt === "string" && row.pin_salt.length > 0;
     const hasHash = hashPresent && /^[a-f0-9]{64}$/i.test(row.pin_hash);
     const hasSalt = saltPresent && /^[a-f0-9]{32}$/i.test(row.pin_salt);
-    if (hashPresent !== saltPresent || (hashPresent && (!hasHash || !hasSalt))) {
-      throw new Error("بيانات رمز الدخول للحساب غير مكتملة أو غير صالحة؛ لم تُرفع الدفعة.");
+    // A local PIN verifier is never needed for an existing account update;
+    // only a new server-side beneficiary requires a validated initial verifier.
+    if (!current && (hashPresent !== saltPresent || (hashPresent && (!hasHash || !hasSalt)))) {
+      throw new Error("بيانات رمز الدخول للحساب الجديد غير مكتملة أو غير صالحة؛ لم تُرفع الدفعة.");
     }
-    const current = serverByName.get(name);
     if (current && (current.role || "teacher") !== role) {
       throw new Error("تغير نوع حساب المستفيد على الخادم؛ حدّث قائمة الحسابات قبل المزامنة.");
     }
