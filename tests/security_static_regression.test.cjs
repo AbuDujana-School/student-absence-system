@@ -152,3 +152,40 @@ test("beneficiary permission updates reject PIN material and use the dedicated r
   assert.ok(rotateHandler.includes("admin_manage_beneficiary_academic_guarded"));
   assert.ok(rotateHandler.includes("sessions_revoked: true"));
 });
+
+
+test("browser-facing production Edge Functions allow only the official GitHub Pages origin", () => {
+  const allowedOrigin = "https://abudujana-school.github.io";
+  const functionNames = [
+    "student-affairs",
+    "exam-control",
+    "timetable-management",
+    "academic-performance",
+    "morning-assembly-lateness",
+    "teacher-push-subscriptions",
+  ];
+
+  for (const functionName of functionNames) {
+    const source = fs.readFileSync(
+      path.join(repoRoot, "supabase", "functions", functionName, "index.ts"),
+      "utf8",
+    );
+    assert.ok(
+      source.includes('"Access-Control-Allow-Origin": "' + allowedOrigin + '"') ||
+      source.includes('"Access-Control-Allow-Origin":"' + allowedOrigin + '"'),
+      functionName + " must allow the official school origin",
+    );
+    assert.doesNotMatch(
+      source,
+      /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/,
+      functionName + " must not allow every browser origin",
+    );
+  }
+
+  const cronOnly = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "send-teacher-lesson-notifications", "index.ts"),
+    "utf8",
+  );
+  assert.doesNotMatch(cronOnly, /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
+  assert.match(cronOnly, /x-cron-secret/);
+});
