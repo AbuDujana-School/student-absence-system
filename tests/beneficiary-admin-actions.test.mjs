@@ -57,11 +57,37 @@ test("final-exam viewing and control grants are first-class teacher permissions"
   assert.match(edge, /permissions\s*=\s*body\.permissions\s+as Record<string, unknown>/);
 });
 
-test("PIN rotation is not revealed or applied locally until the server confirms it", () => {
+test("administrator PIN reset is server-generated and applied locally only after uniqueness and session revocation are confirmed", () => {
   const body = functionBody(html, "async function showTeacherPin(idx)", "async function deleteTeacher(idx)");
-  assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("t.pin_hash = rec.hash"));
+  assert.match(body, /action: 'admin_rotate_beneficiary_pin'/);
+  assert.match(body, /new_pin: pin/);
+  assert.doesNotMatch(body, /createPinRecord\(pin\)|pin_hash:|pin_salt:/);
+  assert.match(body, /result\?\.ok !== true/);
+  assert.match(body, /!result\.pin\?\.hash \|\| !result\.pin\?\.salt/);
+  assert.match(body, /result\.sessions_revoked !== true/);
+  assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("t.pin_hash = result.pin.hash"));
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("showPinModal(t.name, pin)"));
   assert.match(body, /catch\(e\)[\s\S]*لم يتم اعتماد الرمز/);
+
+  const route = edge.slice(
+    edge.indexOf('if (body?.action === "admin_rotate_beneficiary_pin")'),
+    edge.indexOf('if (body?.action === "admin_update_beneficiary"', edge.indexOf('if (body?.action === "admin_rotate_beneficiary_pin")'))
+  );
+  assert.match(route, /readAuthorizedAppSession/);
+  assert.match(route, /isAppPinAlreadyAssigned\(newPin\)/);
+  assert.match(route, /admin_manage_beneficiary_academic_guarded/);
+  assert.match(route, /sessions_revoked: true/);
+  assert.match(route, /p_permissions: targetPermissions/);
+});
+
+test("new beneficiary PINs use cryptographic randomness with unbiased 4-digit range sampling", () => {
+  const generator = functionBody(html, "async function generateUniquePin()", "function logoutUser()");
+  assert.match(generator, /crypto\.getRandomValues\(sample\)/);
+  assert.match(generator, /Math\.floor\(0x100000000 \/ range\) \* range/);
+  assert.match(generator, /if \(sample\[0\] >= limit\) continue/);
+  assert.match(generator, /1000 \+ \(sample\[0\] % range\)/);
+  assert.doesNotMatch(generator, /Math\.random/);
+  assert.match(generator, /isPinTaken\(pin\)/);
 });
 
 test("beneficiary deletion is server-first and never queues a local-only tombstone", () => {
