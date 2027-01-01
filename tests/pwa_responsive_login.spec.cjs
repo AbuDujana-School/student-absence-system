@@ -106,6 +106,8 @@ for (const viewport of viewports) {
         logoInnerRadius: css(".login-logo-inner").borderRadius,
         logoImageFit: css(".login-logo-inner img").objectFit,
         logoImageRadius: css(".login-logo-inner img").borderRadius,
+        logoImageTransform: css(".login-logo-inner img").transform,
+        contentPaddingBottom: parseFloat(css(".login-content").paddingBottom),
         imagePosition: css(".login-bg-img").position,
         imageObjectFit: css(".login-bg-img").objectFit,
         bodyOverflowY: css("body").overflowY,
@@ -156,6 +158,8 @@ for (const viewport of viewports) {
     expect(metrics.logoInnerRadius).toBe("50%");
     expect(metrics.logoImageFit).toBe("cover");
     expect(metrics.logoImageRadius).toBe("50%");
+    expect(metrics.logoImageTransform).not.toBe("none");
+    expect(metrics.contentPaddingBottom).toBeGreaterThanOrEqual(220);
     expect(metrics.input.height).toBe(52);
     expect(metrics.button.height).toBe(52);
     expect(metrics.input.width).toBeGreaterThan(200);
