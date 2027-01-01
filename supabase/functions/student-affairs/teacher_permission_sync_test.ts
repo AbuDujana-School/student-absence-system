@@ -37,16 +37,32 @@ Deno.test("Student Affairs save does not enqueue a stale full teacher overwrite"
   assert(!save.includes("dirtySets.teachers.add(name)"), "Student Affairs save must not enqueue a stale full teacher upsert");
 });
 
-Deno.test("general teacher sync preserves server-managed permissions before full-row upsert", () => {
+Deno.test("teacher directory sync uses authenticated beneficiary actions and preserves server-managed fields", () => {
+  const helperStart = html.indexOf("async function secureTeacherDirectoryUpsert(");
+  const helperEnd = html.indexOf("async function secureAdminPinSync(", helperStart);
+  assert(helperStart >= 0 && helperEnd > helperStart, "Could not locate secure teacher directory writer");
+  const helper = html.slice(helperStart, helperEnd);
+  assert(helper.includes('fetchAllPaginated("teachers", "name,role,permissions")'),
+    "The complete directory must be read through the authenticated app-data gateway");
+  assert(helper.includes("canReadTeacherDirectory(activeUser)"),
+    "Schoolwide account writes require an explicit server-authorized teacher directory read");
+  assert(helper.includes("saMergeServerManagedTeacherPermissions"),
+    "Student Affairs-owned permission fields must be retained from canonical server state");
+  assert(helper.includes('action: current ? "admin_update_beneficiary" : "admin_create_beneficiary"'),
+    "Existing and new accounts must use the guarded beneficiary Edge handlers");
+  assert(helper.includes("appAuthRequest(operation, token)"),
+    "Every beneficiary mutation must be sent with the active app session");
+  assert(helper.includes("...(!current && hasHash ? { pin_hash: row.pin_hash, pin_salt: row.pin_salt } : {})"),
+    "Offline permission sync must never overwrite an existing account PIN with stale local credentials");
+  assert(!helper.includes(".from('teachers')") && !helper.includes("sb.from("),
+    "The account writer must not use public PostgREST for teacher credentials");
+  assert(helper.includes("لا يمكن للمعلم تعديل دليل المستفيدين"),
+    "A teacher without directory management must be denied account writes");
   const syncStart = html.indexOf("const teacherKeys = [...(syncDirty.teachers || [])]");
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
-  assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
-  const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Teacher sync must read canonical server permissions through the authenticated app-data gateway");
-  assert(!sync.includes(".from('teachers')"), "Teacher sync must never fetch canonical teacher permissions through direct public REST");
-  assert(sync.includes("canReadTeacherDirectory(activeUser)"), "Uploads beyond the current account require the server-authorized teacher directory");
-  assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
-  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
+  assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate dirty teacher synchronization");
+  assert(html.slice(syncStart, syncEnd).includes("await robustUpsert('teachers', rows, 'name', 100)"),
+    "Dirty teacher rows must flow into the guarded account writer");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
@@ -146,53 +162,52 @@ Deno.test("only administrators can change report permissions in the teacher edit
   }
 });
 
-Deno.test("general-admin settings use the gateway while delegated settings retain their existing permission path", () => {
+Deno.test("school settings use the session gateway with per-key server authorization and dedicated admin PIN sync", () => {
   const allowlistStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES");
   const allowlistEnd = html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS", allowlistStart);
   assert(allowlistStart >= 0 && allowlistEnd > allowlistStart, "Could not locate the generic write allowlist");
   const allowlist = html.slice(allowlistStart, allowlistEnd);
-  assert(allowlist.includes('"school_settings"'), "Non-credential school settings must use the authenticated gateway");
+  assert(allowlist.includes('"school_settings"'), "Non-credential settings must use the authenticated gateway");
   const settingsKeysStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_SETTING_KEYS");
   const settingsKeysEnd = html.indexOf("};", settingsKeysStart);
   assert(settingsKeysStart >= 0 && settingsKeysEnd > settingsKeysStart, "Could not locate the settings-key allowlist");
   const settingsKeys = html.slice(settingsKeysStart, settingsKeysEnd);
-  assert(settingsKeys.includes('"custom_categories"') && settingsKeys.includes('"duty_module"'), "Only the two approved settings keys may use the generic gateway");
+  assert(settingsKeys.includes('"custom_categories"') && settingsKeys.includes('"duty_module"'),
+    "Only the two non-credential settings keys may use the generic gateway");
+  assert(!settingsKeys.includes('"admin_pin"'), "The administrator PIN must never enter generic settings sync");
+
   const gatewayStart = html.indexOf("async function appDataGatewayUpsert");
-  const gatewayEnd = html.indexOf("async function robustUpsert", gatewayStart);
-  assert(gatewayStart >= 0 && gatewayEnd > gatewayStart, "Could not locate appDataGatewayUpsert");
+  const gatewayEnd = html.indexOf("async function secureTeacherDirectoryUpsert", gatewayStart);
+  assert(gatewayStart >= 0 && gatewayEnd > gatewayStart, "Could not locate the generic and dedicated school writers");
   const gateway = html.slice(gatewayStart, gatewayEnd);
-  assert(gateway.includes("APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)"), "The browser must block PIN and unrelated settings keys before sending the request");
+  assert(gateway.includes("APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)"),
+    "The browser must block credential and unrelated setting keys before sending the generic request");
+  assert(gateway.includes('action: "app_data_gateway_write"'),
+    "Generic school settings must use the active session-protected Edge action");
+  assert(!gateway.includes("sb.from("), "Generic settings must never fall back to public PostgREST");
 
-  const routeStart = html.indexOf("function shouldUseAppDataGatewayForTable");
-  const routeEnd = html.indexOf("async function robustUpsert", routeStart);
-  assert(routeStart >= 0 && routeEnd > routeStart, "Could not locate the table gateway routing policy");
-  const route = html.slice(routeStart, routeEnd);
-  assert(route.includes('activeUser?.type === "admin"'), "School settings must use the gateway only for an admin principal");
-  assert(route.includes('activeUser.adminScope === "general"'), "Only the general administrator may use the deployed settings writer");
-  assert(route.includes('activeUser.name === "مدير النظام العام"'), "The established general-admin identity must retain its access");
+  const policy = await Deno.readTextFile(new URL("./app_data_gateway_policy.ts", import.meta.url));
+  assert(policy.includes('if (row.key === "duty_module") return canManageDuty'),
+    "Duty-module writes must be authorized by the server-derived duty-management permission");
+  assert(policy.includes('if (row.key === "custom_categories") return isGeneralAdmin'),
+    "Custom categories must remain General Admin only");
 
-  const genericStart = routeEnd;
-  const robust = html.slice(genericStart, genericStart + 2500);
-  assert(robust.includes("rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))"), "Generic settings sync must reject admin PIN and every unrelated settings key before either path");
+  const robustStart = html.indexOf("async function robustUpsert(");
+  const robustEnd = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES", robustStart);
+  assert(robustStart >= 0 && robustEnd > robustStart, "Could not locate robustUpsert");
+  const robust = html.slice(robustStart, robustEnd);
+  assert(robust.includes("secureAdminPinSync(rows[0].value)"),
+    "The administrator PIN must use its dedicated session-protected synchronization route");
+  assert(robust.includes("await appDataGatewayUpsert(table, chunk, onConflictCols)"),
+    "Allowlisted duty settings and custom categories must use the generic gateway");
+  assert(!robust.includes("sb.from("), "No school setting may fall back to public PostgREST");
 
-  const customStart = html.indexOf("if (syncDirty.custom_categories)");
-  const reportsStart = html.indexOf("const dutyReportKeys", customStart);
-  assert(customStart >= 0 && reportsStart > customStart, "Could not locate custom category sync");
-  const customSync = html.slice(customStart, reportsStart);
-  assert(customSync.includes("robustUpsert('school_settings'"), "Custom categories must use the gateway-backed upsert");
-  assert(!customSync.includes("sb.from('school_settings')"), "Custom category sync must not use direct browser REST");
-
-  const dutyStart = html.indexOf("if (syncDirty.duty_module)", reportsStart);
-  const dutyEnd = html.indexOf("saveToLocalStorageSafe();", dutyStart);
-  assert(dutyStart >= 0 && dutyEnd > dutyStart, "Could not locate duty module sync");
-  const dutySync = html.slice(dutyStart, dutyEnd);
-  assert(dutySync.includes("robustUpsert('school_settings'"), "Duty module settings must use the gateway-backed upsert");
-  assert(!dutySync.includes("sb.from('school_settings')"), "Duty module sync must not use direct browser REST");
-
-  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
-  const pinEnd = html.indexOf("if (syncDirty.custom_categories)", pinStart);
-  assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated legacy admin PIN path must remain intact");
-  assert(html.slice(pinStart, pinEnd).includes("sb.from('school_settings')"), "This change must not rewrite administrator PIN handling");
+  const pinStart = html.indexOf("async function secureAdminPinSync(");
+  const pinEnd = html.indexOf("async function secureDutyReportWrite(", pinStart);
+  assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated administrator PIN sync helper must exist");
+  const pinSync = html.slice(pinStart, pinEnd);
+  assert(pinSync.includes('action: "admin_pin_sync"') && pinSync.includes("isGeneralAdminUser(activeUser)"),
+    "Only a General Admin app session may synchronize the existing PIN verifier");
 });
 
 
