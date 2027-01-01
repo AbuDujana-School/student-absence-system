@@ -6,6 +6,8 @@ const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8"
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const feature = readFileSync(new URL("../student-detail-record.js", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const attendanceReader = readFileSync(new URL("../supabase/functions/student-affairs/attendance_report_fetch.ts", import.meta.url), "utf8");
+const behaviorReader = readFileSync(new URL("../supabase/functions/student-affairs/behavior_report_fetch.ts", import.meta.url), "utf8");
 
 test("student detail script is loaded after the final inline script, immediately before the real document end", () => {
   const marker = '<script src="./student-detail-record.js?v=20261231-excused-1" defer></script>';
@@ -47,12 +49,17 @@ test("multi-student search locks mutable selection controls while results are lo
 });
 
 
-test("multi-class reports fall back per class only when the 5,000-row response cap is reached", () => {
-  assert.ok(feature.includes("if (a.length >= 5000 || b.length >= 5000)"));
-  assert.ok(feature.includes("for (const className of classNames)"));
-  assert.ok(feature.includes("attendance_classes: scope.attendance ? [className] : []"));
-  assert.ok(feature.includes("behavior_classes: scope.behavior ? [className] : []"));
-  assert.ok(feature.includes("classAttendance.length >= 5000 || classBehaviors.length >= 5000"));
+test("student detail loads the full history in one report request using safe keyset readers", () => {
+  assert.match(feature, /const from = '2000-01-01';\\s*const result = await saRequest\\(\\{[\\s\\S]*?action: 'reports', report_mode: 'view',[\\s\\S]*?from, to: today\\s*\\}\\);/);
+  assert.doesNotMatch(feature, /for \\(let year = 2000;/);
+  assert.doesNotMatch(feature, /a\\.length >= 5000 \\|\\| b\\.length >= 5000/);
+  for (const reader of [attendanceReader, behaviorReader]) {
+    assert.match(reader, /const PAGE_SIZE = 1000;/);
+    assert.match(reader, /const MAX_ROWS = 60000;/);
+    assert.match(reader, /count: "exact"/);
+    assert.match(reader, /order\\("record_key", \\{ ascending: true \\}\\)/);
+    assert.match(reader, /\\.gt\\("record_key", cursor\\)/);
+  }
 });
 
 
