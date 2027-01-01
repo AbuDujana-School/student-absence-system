@@ -26,7 +26,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
-  assert.ok(sw.includes("'./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2'"));
+  assert.ok(sw.includes("'./assets/Code_Generated_Image.webp?v=20270101-login-keyboard-stability-2'"));
   assert.ok(sw.includes("'./icons/icon-192.png'"));
   assert.ok(sw.includes("async function removeObsoleteLoginArtwork(cache)"));
   assert.ok(sw.includes("await removeObsoleteLoginArtwork(cache);"));
@@ -68,7 +68,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
   assert.equal(appBuildVersion, '2027-01-01-login-keyboard-stability-2');
-  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2" fetchpriority="high">'));
+  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/Code_Generated_Image.webp?v=20270101-login-keyboard-stability-2" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./icons/icon-192.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261230-demand-owner-1'));
@@ -225,7 +225,7 @@ test('the original Omani heritage artwork and approved school identity are used 
   assert.ok(start >= 0 && end > start);
   const login = html.slice(start, end);
 
-  assert.ok(login.includes('Code_Generated_Image.webp?v=20270101-login-original-background-2'));
+  assert.ok(login.includes('Code_Generated_Image.webp?v=20270101-login-keyboard-stability-2'));
   assert.ok(login.includes('class="login-bg-img"'));
   assert.ok(login.includes('سلطنة عُمان'));
   assert.ok(login.includes('وزارة التعليم'));
@@ -290,7 +290,7 @@ test('Omani login layout remains full-screen, RTL and scroll-safe at compact siz
   assert.ok(style.includes('max-height:700px'));
   assert.ok(style.includes('max-width:318px!important'));
   assert.ok(style.includes('height:52px!important'));
-  assert.ok(html.includes('href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2"'));
+  assert.ok(html.includes('href="./assets/Code_Generated_Image.webp?v=20270101-login-keyboard-stability-2"'));
   assert.ok(html.includes('href="./icons/icon-192.png"'));
 });
 
