@@ -1,4 +1,8 @@
-import { assertEquals, assertNotEquals } from "jsr:@std/assert@1";
+function assertEquals(actual: unknown, expected: unknown): void {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error("Assertion failed: actual and expected values differ.");
+  }
+}
 import {
   safeClassVacancyAssignmentError,
   safeTimetableDayErrorMessage,
