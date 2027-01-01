@@ -34,34 +34,30 @@ function fixture(options: { existing?: Stored[]; readError?: boolean; writeError
         },
         update(row: Stored) {
           calls.push({ table, operation: "update", args: [row] });
-          return {
+          const filters: Record<string, unknown> = {};
+          const builder: any = {
             eq(column: string, value: unknown) {
-              if (column === "id") filterId = String(value);
-              if (column === "reported_by") filterReporter = value;
-              if (column === "created_at") filterCreatedAt = value;
+              filters[column] = value;
+              return builder;
+            },
+            select(columns: string) {
+              calls.push({ table, operation: "select-after-update", args: [columns] });
               return {
-                eq(nextColumn: string, nextValue: unknown) {
-                  if (nextColumn === "reported_by") filterReporter = nextValue;
-                  if (nextColumn === "created_at") filterCreatedAt = nextValue;
-                  return {
-                    select(columns: string) {
-                      calls.push({ table, operation: "select-after-update", args: [columns] });
-                      return {
-                        async maybeSingle() {
-                          if (options.writeError || options.lostUpdate) return { data: null, error: options.writeError ? new Error("write failed") : null };
-                          const found = stored.find(item => String(item.id) === filterId &&
-                            item.reported_by === filterReporter && item.created_at === filterCreatedAt);
-                          if (!found) return { data: null, error: null };
-                          Object.assign(found, row);
-                          return { data: { id: found.id }, error: null };
-                        },
-                      };
-                    },
-                  };
+                async maybeSingle() {
+                  if (options.writeError || options.lostUpdate) {
+                    return { data: null, error: options.writeError ? new Error("write failed") : null };
+                  }
+                  const found = stored.find(item =>
+                    Object.entries(filters).every(([key, value]) => item[key] === value)
+                  );
+                  if (!found) return { data: null, error: null };
+                  Object.assign(found, row);
+                  return { data: { id: found.id }, error: null };
                 },
               };
             },
           };
+          return builder;
         },
       };
     },
