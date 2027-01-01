@@ -20,46 +20,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
--- pg_net's HTTP queue and request functions are not a browser feature.
--- Restrict its schema and existing objects to trusted server-side roles.
--- Keep the postgres role used by pg_cron and the server-only service_role.
-DO $lock_pg_net$
-BEGIN
-  IF to_regnamespace('net') IS NOT NULL THEN
-    EXECUTE 'REVOKE USAGE ON SCHEMA net FROM PUBLIC, anon, authenticated';
-    EXECUTE 'GRANT USAGE ON SCHEMA net TO postgres, service_role';
-    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA net FROM PUBLIC, anon, authenticated';
-    EXECUTE 'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO postgres, service_role';
-    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net FROM PUBLIC, anon, authenticated';
-    EXECUTE 'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO postgres, service_role';
-    EXECUTE 'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA net FROM PUBLIC, anon, authenticated';
-    EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO postgres, service_role';
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='supabase_functions_admin') THEN
-      EXECUTE 'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA net TO supabase_functions_admin';
-      EXECUTE 'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA net TO supabase_functions_admin';
-      EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA net TO supabase_functions_admin';
-    END IF;
-  END IF;
-END
-$lock_pg_net$;
-
--- Existing public sequences are not protected by table RLS. Browser clients
--- now write through the authenticated Edge Function, so sequence privileges
--- are restricted to the server role.
-REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
-
--- PostgreSQL 17 adds MAINTAIN. The classes directory remains readable, but
--- browser roles do not need maintenance privileges on it.
-DO $revoke_classes_maintain$
-BEGIN
-  IF current_setting('server_version_num')::integer >= 170000
-     AND to_regclass('public.classes') IS NOT NULL THEN
-    EXECUTE 'REVOKE MAINTAIN ON TABLE public.classes FROM PUBLIC, anon, authenticated';
-  END IF;
-END
-$revoke_classes_maintain$;
-
 ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
