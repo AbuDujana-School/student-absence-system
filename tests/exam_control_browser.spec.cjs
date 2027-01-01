@@ -25760,6 +25760,55 @@ test("cross-duty MOVE requires choosing the source reserve group or temporary ho
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty dialog renders hostile teacher names as text without creating executable HTML", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const sourceMarkup = '<img src=x onerror="window.__crossDutyXss=1">';
+  const displacedMarkup = '<svg onload="window.__crossDutyXss=2">';
+  payload.teachers.omani.find(item => item.id === "correction-release-monitor-2").name = sourceMarkup;
+  payload.teachers.omani.find(item => item.id === "correction-release-monitor-1").name = displacedMarkup;
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1",
+    teacherId:"correction-release-monitor-2",
+    displayName:sourceMarkup, manualOnly:false
+  }];
+
+  await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  const targetCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceReserve).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceReserve.click();
+  await targetCommittee.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(sourceMarkup);
+  await dialog.locator('[data-cross-duty-mode="MOVE"]').click();
+  await expect(dialog.locator("#edm-ie-cross-duty-displaced")).toContainText(displacedMarkup);
+  await expect(dialog.locator("img,svg,[onerror],[onload]")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__crossDutyXss)).toBeUndefined();
+  await dialog.locator("[data-cross-duty-cancel]").click();
+  await expect(dialog).toHaveCount(0);
+});
+ 
 test("cross-duty swap rejects when the source and occupied committee target are the same teacher", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const teacherId = "correction-release-monitor-1";
