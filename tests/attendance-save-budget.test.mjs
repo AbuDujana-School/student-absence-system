@@ -376,8 +376,14 @@ test('six attendance marks keep their data keys and rely on accessible light/dar
   const marks=source.slice(source.indexOf('const ATTENDANCE_MARKS = Object.freeze'),source.indexOf('function attendanceStatusButtonClass'));
   for (const key of ['present','absent','late','escape','outside','excused']) assert.ok(marks.includes("key: '"+key+"'"));
   const css=source.slice(source.indexOf('<style id="attendance-entry-redesign">'),source.indexOf('</style>',source.indexOf('<style id="attendance-entry-redesign">')));
-  assert.match(css,/data-status="outside"[^}]*--status-active-bg:#B88A33/);
-  assert.doesNotMatch(css,/purple/i);
+  assert.match(css,/#attendanceView \.att-status-btn\[data-status="outside"\]\s*\{[^}]*--status-active-bg:#9333EA/);
+  assert.match(css,/#attendanceView \.att-student-card\[data-current-status="outside"\]\s*\{[^}]*--card-accent:#9333EA/);
+  const purpleRules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,selector,declarations]) =>
+    /#(?:9333EA|C084FC|F3E8FF|FCF9FF|E9D5FF)|rgba?\(147,\s*51,\s*234|rgba?\(192,\s*132,\s*252/i.test(declarations)
+  );
+  assert.ok(purpleRules.length>0);
+  assert.ok(purpleRules.every(([,selector])=>/outside/.test(selector)),
+    "purple is permitted only for the owner-approved Outside status in the attendance screen");
   assert.match(css,/\.dark #attendanceView \.att-status-btn\[data-status="present"\]/);
   assert.match(css,/grid-template-columns: repeat\(6,minmax\(0,1fr\)\)/);
 });
