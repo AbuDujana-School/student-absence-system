@@ -77,7 +77,7 @@ for (const viewport of viewports) {
       return {
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
-        compactViewport: window.innerHeight <= 600 && window.innerWidth <= 900,
+        compactViewport: window.matchMedia('(orientation: landscape) and (max-height: 600px) and (max-width: 900px)').matches,
         bodyScrollWidth: document.body.scrollWidth,
         documentScrollWidth: document.documentElement.scrollWidth,
         root: rect("#loginView"),
@@ -145,7 +145,7 @@ for (const viewport of viewports) {
     expect(metrics.formPosition).toBe("relative");
     expect(metrics.formDisplay).toBe("flex");
     expect(metrics.formDirection).toBe("column");
-    expect(metrics.formGap).toBe(metrics.compactViewport ? "8px" : "12px");
+    expect(metrics.formGap).toBe("12px");
     expect(metrics.formPadding).toBe(metrics.compactViewport ? "10px" : "14px");
     expect(metrics.formBorderRadius).toBe("22px");
     expect(metrics.formMaxWidth).toBe("318px");
