@@ -26,6 +26,7 @@ import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_acce
 import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { canMutateBeneficiaryAcademicScope } from "./beneficiary_academic_scope_policy.ts";
+import { safeTimetableDayErrorMessage, safeTimetableImportError } from "../_shared/timetable_error_safety.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
@@ -2195,9 +2196,8 @@ if (body?.action === "admin_save_student_roster") {
       if (error) throw error;
       return reply(200, { ok: true, result: data, matchingTotals });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
       console.error("Weekly timetable day operation failed:", safeErrorCode(error));
-      return reply(400, { error: message || "تعذر معالجة اليوم. راجع النص والخانات ثم أعد المحاولة." });
+      return reply(400, { error: safeTimetableDayErrorMessage(error) });
     }
   }
 
@@ -2432,9 +2432,8 @@ if (body?.action === "admin_save_student_roster") {
       return reply(200,{ok:true,active:true,version:activeVersion,weekday,absentTeacherName,
         lessons:lessonOptions,includeOtherDepartments});
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
       console.error("Timetable substitution operation failed:", safeErrorCode(error));
-      return reply(400,{error:message || "تعذر إتمام إجراء الاحتياط. تحقق من البيانات ثم أعد المحاولة."});
+      return reply(500,{error:"تعذر تحميل بيانات الاحتياط حالياً. تحقق من الاتصال ثم أعد المحاولة."});
     }
   }
 
@@ -2604,12 +2603,10 @@ if (body?.action === "admin_save_student_roster") {
       if (error) throw error;
       return reply(200, { result: data });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("تعارض") || message.includes("مسودة") || message.includes("المعلم غير مطابق") || message.includes("غير موجود")) {
-        return reply(409, { error: message });
-      }
+      const safeError = safeTimetableImportError(error);
+      if (safeError) return reply(safeError.status, { error: safeError.message });
       console.error("Timetable administration request failed:", safeErrorCode(error));
-      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول. تحقق من تطبيق migration التطوير." });
+      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول حالياً. لم يتم تأكيد التعديل." });
     }
   }
   if (body?.action === "competition_finalize") {
