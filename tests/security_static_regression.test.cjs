@@ -319,3 +319,37 @@ test("Edge Function diagnostics never log raw database error objects or messages
     );
   }
 });
+
+ 
+test("timetable Edge responses expose only reviewed validation errors", () => {
+  const timetable = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "timetable-management", "index.ts"),
+    "utf8",
+  );
+  const studentAffairs = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"),
+    "utf8",
+  );
+  const safety = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "_shared", "timetable_error_safety.ts"),
+    "utf8",
+  );
+
+  assert.match(timetable, /safeTimetableImportError\(error\)/);
+  assert.match(timetable, /safeTimetableDayErrorMessage\(error\)/);
+  assert.match(timetable, /safeClassVacancyAssignmentError\(error\)/);
+  assert.doesNotMatch(timetable, /return reply\(500,\s*\{\s*error:\s*.*\+\s*detail/);
+  assert.doesNotMatch(timetable, /return reply\(\s*status\s*,\s*\{\s*error:\s*message\s*\}\)/);
+  assert.match(timetable, /تعذر تحميل حالة تفعيل الجداول للمعلمين حالياً/);
+  assert.match(timetable, /تعذر حفظ وضع عرض الجداول حالياً/);
+  assert.match(timetable, /تعذر تحميل بيانات الاحتياط حالياً/);
+
+  assert.match(studentAffairs, /safeTimetableDayErrorMessage\(error\)/);
+  assert.match(studentAffairs, /safeTimetableImportError\(error\)/);
+  assert.doesNotMatch(studentAffairs, /message\.includes\("تعارض"\)[\s\S]{0,180}return reply\(409,\s*\{\s*error:\s*message\s*\}\)/);
+  assert.match(studentAffairs, /تعذر تحميل بيانات الاحتياط حالياً/);
+
+  assert.match(safety, /safeTimetableDayErrorMessage/);
+  assert.match(safety, /safeTimetableImportError/);
+  assert.match(safety, /safeClassVacancyAssignmentError/);
+});
