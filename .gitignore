@@ -18,3 +18,7 @@ node_modules/
 coverage/
 playwright-report/
 test-results/
+
+# Historical deployment snapshots and pre-dashboard backups must stay out of the public tree
+/backups/index.before-admin-dashboard-20261109.html
+/supabase/production-snapshots/
