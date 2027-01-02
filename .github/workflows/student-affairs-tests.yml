@@ -1008,9 +1008,9 @@ jobs:
           publishable_key="$(git show "${key_ref}:index.html" | node -e '
             const fs = require("node:fs");
             const html = fs.readFileSync(0, "utf8");
-            const match = html.match(/const\\s+SUPABASE_ANON_KEY\\s*=\\s*IS_CLOUDFLARE_BRANCH_PREVIEW\\s*\\?\\s*"[^"]+"\\s*:\\s*"(sb_publishable_[A-Za-z0-9_-]+)"/);
+            const match = html.match(/const\s+SUPABASE_ANON_KEY\s*=\s*IS_CLOUDFLARE_BRANCH_PREVIEW\s*\?\s*"[^"]+"\s*:\s*"(sb_publishable_[A-Za-z0-9_-]+)"/);
             if (!match) {
-              process.stderr.write("Production publishable key was not found in index.html.\\n");
+              process.stderr.write("Production publishable key was not found in index.html.\n");
               process.exit(1);
             }
             process.stdout.write(match[1]);
