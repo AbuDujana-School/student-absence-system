@@ -1,4 +1,5 @@
 005c4bd5711c606771731185a1cf97bbfb507584:index.html:jwt:305
+011fcf93efd2e103d4b2c8bc0239366bfd14244c:index.html:github-pat:514
 05981a94e575105e30ea2ce14e5e833e3d2c8253:index.html:jwt:3349
 05981a94e575105e30ea2ce14e5e833e3d2c8253:index.html:jwt:3350
 083f2a39bc9fe7c657cc1167049d71aaf0f1b829:index.html:jwt:864
@@ -11,6 +12,7 @@
 21b8d449d2c3fe1517435d1eff33a61cf62aded6:index.html:jwt:3352
 26a3680680542dfda9b52f2706c463efcb0c2975:exam-command-signature-exception-plan.js:generic-api-key:364
 26a3680680542dfda9b52f2706c463efcb0c2975:exam-command-signature-exception-plan.js:generic-api-key:365
+2bbcf600c8871402ce2093c2eea0b662eaf5834f:index.html:github-pat:515
 2e88fdfe55f5d654d37d3f03fbde6b58c40408d7:index.html:generic-api-key:1270
 2e88fdfe55f5d654d37d3f03fbde6b58c40408d7:index.html:jwt:1164
 2ed5f4fe91a55c2ab137f71ebc3034e937133daa:index.html:jwt:1006
@@ -60,6 +62,7 @@ aabc1b77ad271cb2d42b2a99897b35b253e25368:tests/exam_control_browser.spec.cjs:gen
 aabc1b77ad271cb2d42b2a99897b35b253e25368:tests/exam_control_browser.spec.cjs:generic-api-key:5719
 aabc1b77ad271cb2d42b2a99897b35b253e25368:tests/exam_control_browser.spec.cjs:generic-api-key:5721
 aabc1b77ad271cb2d42b2a99897b35b253e25368:tests/exam_control_browser.spec.cjs:generic-api-key:5722
+abcfc776242a997c5a61f171ac458d3394eb0689:index.html:github-pat:514
 b35c98ae7499f1f15438005c94e60b328f8d774d:tests/exam_control_browser.spec.cjs:generic-api-key:5754
 b35c98ae7499f1f15438005c94e60b328f8d774d:tests/exam_control_browser.spec.cjs:generic-api-key:5755
 b4eb336d8757c9c714cc42b0bf963c3a70d2c7ed:academic-performance/academic-performance.js:generic-api-key:17

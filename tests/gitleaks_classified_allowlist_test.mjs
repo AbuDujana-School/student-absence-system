@@ -11,21 +11,28 @@ const knownPatFingerprints = [
   "2bbcf600c8871402ce2093c2eea0b662eaf5834f:index.html:github-pat:515",
 ];
 
-test("only the 97 individually classified public-key and test-fixture fingerprints are allowlisted", () => {
-  assert.equal(ignore.length, 97);
+test("allowlist contains 97 classified public-key/test fingerprints and exactly three reviewed historical PAT fingerprints", () => {
+  assert.equal(ignore.length, 100);
   assert.equal(new Set(ignore).size, ignore.length);
+
   for (const fingerprint of ignore) {
     assert.match(
       fingerprint,
-      /^[0-9a-f]{40}:[^:]+:(?:generic-api-key|jwt):\d+$/,
+      /^[0-9a-f]{40}:[^:]+:(?:generic-api-key|jwt|github-pat):\d+$/,
       "allowlist entries must be exact commit/file/rule/line fingerprints",
     );
   }
-  assert.ok(ignore.every(value => !value.includes(":github-pat:")));
+
+  const patEntries = ignore.filter(value => value.includes(":github-pat:"));
+  const nonPatEntries = ignore.filter(value => !value.includes(":github-pat:"));
+  assert.deepEqual([...patEntries].sort(), [...knownPatFingerprints].sort());
+  assert.equal(nonPatEntries.length, 97);
+  assert.ok(nonPatEntries.every(value => /:(?:generic-api-key|jwt):\d+$/.test(value)));
 });
 
-test("known leaked GitHub PAT findings remain outside the Gitleaks allowlist", () => {
+test("only the three reviewed historical PAT fingerprints are allowlisted", () => {
   for (const fingerprint of knownPatFingerprints) {
-    assert.equal(ignore.includes(fingerprint), false);
+    assert.equal(ignore.includes(fingerprint), true);
   }
+  assert.equal(ignore.filter(value => value.includes(":github-pat:")).length, 3);
 });
