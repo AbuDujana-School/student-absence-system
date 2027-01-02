@@ -99,6 +99,26 @@ export function buildInitialLessonNotificationDeliveryRows(
 const VALID_DAYS = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
 const MUSCAT_OFFSET_MINUTES = 4 * 60;
 
+/** Resolve the calendar date and weekday in Muscat, independent of the server's UTC date. */
+export function muscatDateAndWeekday(now: Date): { date: string; weekday: string } {
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new Error("A valid timestamp is required to resolve the Muscat school day.");
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const weekday = new Intl.DateTimeFormat("ar-OM", {
+    timeZone: "Asia/Muscat", weekday: "long",
+  }).format(now);
+  return { date: `${values.year}-${values.month}-${values.day}`, weekday };
+}
+
+/** Sunday through Thursday are the school's only notification dispatch days. */
+export function isMuscatSchoolDay(now: Date): boolean {
+  return VALID_DAYS.has(muscatDateAndWeekday(now).weekday);
+}
+
 function weekdayForDate(date: { year: number; month: number; day: number }): string {
   return ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][
     new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()

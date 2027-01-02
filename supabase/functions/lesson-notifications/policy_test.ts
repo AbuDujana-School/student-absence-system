@@ -11,6 +11,8 @@ import {
   isLessonNotificationDeliveryForTeacher,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
+  muscatDateAndWeekday,
+  isMuscatSchoolDay,
   type LessonCell,
 } from "./policy.ts";
 
@@ -25,6 +27,34 @@ const cells: LessonCell[] = [
   { matched_teacher_name: "سالم", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["10/1"], subject: "العلوم" },
   { matched_teacher_name: "أحمد", weekday: "الأحد", period: 5, cell_status: "free", class_sections: [], subject: "" },
 ];
+Deno.test("notification dispatch uses the Muscat school calendar across UTC midnight boundaries", () => {
+  const cases = [
+    ["2026-12-19T19:59:59.000Z", "2026-12-19", "السبت", false],
+    ["2026-12-19T20:00:00.000Z", "2026-12-20", "الأحد", true],
+    ["2026-12-24T19:59:59.000Z", "2026-12-24", "الخميس", true],
+    ["2026-12-24T20:00:00.000Z", "2026-12-25", "الجمعة", false],
+    ["2026-12-25T20:00:00.000Z", "2026-12-26", "السبت", false],
+  ] as const;
+  for (const [timestamp, expectedDate, expectedWeekday, expectedSchoolDay] of cases) {
+    const instant = new Date(timestamp);
+    const resolved = muscatDateAndWeekday(instant);
+    assert(resolved.date === expectedDate, `Muscat date mismatch at ${timestamp}: ${resolved.date}`);
+    assert(resolved.weekday === expectedWeekday, `Muscat weekday mismatch at ${timestamp}: ${resolved.weekday}`);
+    assert(isMuscatSchoolDay(instant) === expectedSchoolDay,
+      `school-day gate mismatch at ${timestamp} (${resolved.weekday})`);
+  }
+});
+
+Deno.test("invalid timestamps fail closed for the Muscat school-day gate", () => {
+  let rejected = false;
+  try {
+    isMuscatSchoolDay(new Date(Number.NaN));
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, "an invalid instant must not be treated as a school day");
+});
+
 Deno.test("new delivery rows are eligible in the same dispatcher cycle", () => {
   const now = new Date("2026-12-06T03:08:00.120Z");
   const rows = buildInitialLessonNotificationDeliveryRows(
