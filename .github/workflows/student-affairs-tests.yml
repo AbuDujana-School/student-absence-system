@@ -1038,6 +1038,59 @@ jobs:
           fi
 
           echo "Production gateway rejected missing and unknown app sessions (HTTP 401); invalid-table probe prevented school-table access."
+      - name: Verify other production Edge Functions reject missing authentication
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1"
+          # Use the publishable key from the base/main application configuration on PRs.
+          # Never print this public client key into the workflow log.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+            key_ref="FETCH_HEAD"
+          else
+            key_ref="HEAD"
+          fi
+
+          publishable_key="$(git show "${key_ref}:index.html" | node -e '
+            const fs = require("node:fs");
+            const html = fs.readFileSync(0, "utf8");
+            const match = html.match(/const\s+SUPABASE_ANON_KEY\s*=\s*IS_CLOUDFLARE_BRANCH_PREVIEW\s*\?\s*"[^"]+"\s*:\s*"(sb_publishable_[A-Za-z0-9_-]+)"/);
+            if (!match) {
+              process.stderr.write("Production publishable key was not found in index.html.\n");
+              process.exit(1);
+            }
+            process.stdout.write(match[1]);
+          ')"
+          test -n "$publishable_key"
+
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"; unset publishable_key' EXIT
+
+          check_unauthenticated() {
+            local slug="$1"
+            local payload="$2"
+            local status
+            status="$(curl --silent --show-error --max-time 25 --output "$temp_dir/$slug.body" --write-out '%{http_code}' \
+              --request POST "$base_url/$slug" --header "apikey: $publishable_key" \
+              --header 'Content-Type: application/json' --data "$payload")"
+            if [[ "$status" != "401" ]]; then
+              echo "Production $slug did not reject missing authentication (HTTP $status)."
+              exit 1
+            fi
+            echo "Production $slug rejected missing authentication (HTTP 401)."
+          }
+
+          # Session-gated handlers reject the missing app session before school-record queries.
+          # The cron-only sender loads protected runtime notification config to compare the
+          # missing x-cron-secret, then rejects before school settings, timetable, or delivery queries.
+          check_unauthenticated "academic-performance" '{"action":"__unauthenticated_smoke_noop__"}'
+          check_unauthenticated "exam-control" '{"action":"__unauthenticated_smoke_noop__"}'
+          check_unauthenticated "morning-assembly-lateness" '{"action":"report"}'
+          check_unauthenticated "timetable-management" '{"action":"__unauthenticated_smoke_noop__"}'
+          check_unauthenticated "teacher-push-subscriptions" '{"action":"history"}'
+          check_unauthenticated "send-teacher-lesson-notifications" '{}'
       - name: Run general app Supabase session store tests
         run: deno test supabase/functions/student-affairs/app_session_store_test.ts
       - name: Run report authorization tests

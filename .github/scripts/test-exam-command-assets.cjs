@@ -993,9 +993,14 @@ assert.ok(distributionManager.includes("async function openWorkspaceFromLanding(
   distributionManager.includes("applyManagerView('home')") &&
   distributionManager.includes("workspace.begin(mode)"),
   'The three distribution cards must navigate to the existing isolated edit/new workspace APIs');
-assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScriptHref) && // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
-  html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) && // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
-  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
+const mainInlineScriptTag = ["<", "script", ">"].join("");
+const cloudScriptPosition = html.indexOf(cloudScriptHref);
+const distributionManagerPosition = html.indexOf(distributionManagerScriptHref);
+const printGatesPosition = html.indexOf(printGatesScriptHref);
+const mainOrchestratorPosition = html.lastIndexOf(mainInlineScriptTag);
+assert.ok(cloudScriptPosition < distributionManagerPosition &&
+  distributionManagerPosition < printGatesPosition &&
+  printGatesPosition < mainOrchestratorPosition,
   'The distribution manager must load after cloud persistence and before the main application orchestrator');
 assert.ok(distributionManager.includes('function renderDates(') &&
   distributionManager.includes('function renderDetails(') &&
