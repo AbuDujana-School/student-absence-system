@@ -353,3 +353,77 @@ test("timetable Edge responses expose only reviewed validation errors", () => {
   assert.match(safety, /safeTimetableImportError/);
   assert.match(safety, /safeClassVacancyAssignmentError/);
 });
+
+test("dynamic school class and behavior labels are escaped before HTML rendering", () => {
+  const source = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+
+  const behaviorStart = source.indexOf("function loadSessionBehavior()");
+  const behaviorEnd = source.indexOf("\nfunction setStudentBehaviorType(", behaviorStart);
+  assert.ok(behaviorStart >= 0 && behaviorEnd > behaviorStart, "could not isolate behavior session renderer");
+  const behaviorRenderer = source.slice(behaviorStart, behaviorEnd);
+  assert.match(behaviorRenderer, /const safeToday = escapeHtml\(today\)/);
+  assert.match(behaviorRenderer, /const safePeriod = escapeHtml\(period\)/);
+
+  const dutyStart = source.indexOf("function selectDutyPeriod(period)");
+  const dutyEnd = source.indexOf("function updateDutySelectionCount()", dutyStart);
+  assert.ok(dutyStart >= 0 && dutyEnd > dutyStart, "could not isolate duty class renderer");
+  const dutyRenderer = source.slice(dutyStart, dutyEnd);
+  assert.match(dutyRenderer, /escapeHtml\(periodNamesMap\[period\]/);
+  assert.equal((dutyRenderer.match(/const classLabel = escapeHtml\(formatClassName\(cn\)\)/g) || []).length, 2);
+  assert.equal((dutyRenderer.match(/\$\{classLabel\}/g) || []).length, 3);
+  assert.doesNotMatch(dutyRenderer, /\$\{formatClassName\(cn\)\}/);
+
+  const urgentStart = source.indexOf("function toggleUrgentCategory(type)");
+  const urgentEnd = source.indexOf("\nfunction printUrgentCategoryReport(type)", urgentStart);
+  assert.ok(urgentStart >= 0 && urgentEnd > urgentStart, "could not isolate urgent category renderer");
+  const urgentRenderer = source.slice(urgentStart, urgentEnd);
+  assert.match(urgentRenderer, /!\[\x27absent\x27, \x27escape\x27, \x27outside\x27, \x27late\x27\]\.includes\(type\)/);
+  assert.match(urgentRenderer, /Object\.prototype\.hasOwnProperty\.call\(config, type\)/);
+
+  const classFilterStart = source.indexOf("function populateBehaviorReportClassSelect()");
+  const classFilterEnd = source.indexOf("\nfunction resetBehaviorReportFilters()", classFilterStart);
+  assert.ok(classFilterStart >= 0 && classFilterEnd > classFilterStart, "could not isolate behavior report class filter");
+  const classFilter = source.slice(classFilterStart, classFilterEnd);
+  assert.match(classFilter, /صف \$\{escapeHtml\(formatClassName\(x\)\)\}/);
+  assert.doesNotMatch(classFilter, /صف \$\{formatClassName\(x\)\}/);
+
+  const promptStart = source.indexOf("function showPrompt(message, options = {})");
+  const promptEnd = source.indexOf("// Branch previews must route every Edge Function", promptStart);
+  assert.ok(promptStart >= 0 && promptEnd > promptStart, "could not isolate prompt renderer");
+  const promptRenderer = source.slice(promptStart, promptEnd);
+  assert.match(promptRenderer, /const allowedInputTypes = new Set\(/);
+  assert.match(promptRenderer, /const allowedInputModes = new Set\(/);
+  assert.match(promptRenderer, /type="\$\{inputType\}"/);
+  assert.match(promptRenderer, /inputmode="\$\{inputMode\}"/);
+  assert.doesNotMatch(promptRenderer, /\$\{options\.inputType/);
+  assert.doesNotMatch(promptRenderer, /\$\{options\.inputMode/);
+
+  const toastStart = source.indexOf("function showToast(message, type = 'success')");
+  const toastEnd = source.indexOf("function dismissToast(", toastStart);
+  assert.ok(toastStart >= 0 && toastEnd > toastStart, "could not isolate toast renderer");
+  const toastRenderer = source.slice(toastStart, toastEnd);
+  assert.match(toastRenderer, /const toastType = Object\.prototype\.hasOwnProperty\.call\(bg, type\) \? type : 'success'/);
+  assert.match(toastRenderer, /\$\{bg\[toastType\]\}/);
+  assert.match(toastRenderer, /\$\{ic\[toastType\]\}/);
+  assert.doesNotMatch(toastRenderer, /\$\{bg\[type\]|\$\{ic\[type\]/);
+
+  const dutyTodayStart = source.indexOf("function renderDutyTodayRecords()");
+  const dutyTodayEnd = source.indexOf("function initDutyAdminPanel()", dutyTodayStart);
+  assert.ok(dutyTodayStart >= 0 && dutyTodayEnd > dutyTodayStart, "could not isolate duty today renderer");
+  const dutyToday = source.slice(dutyTodayStart, dutyTodayEnd);
+  assert.match(dutyToday, /ح\$\{escapeHtml\(String\(r\.period \?\? \x27—\x27\)\)\}/);
+
+  const subjectDutyStart = source.indexOf("function renderSubjectDutyDays()");
+  const subjectDutyEnd = source.indexOf("\nasync function addNewCustomCategory()", subjectDutyStart);
+  assert.ok(subjectDutyStart >= 0 && subjectDutyEnd > subjectDutyStart, "could not isolate category duty renderer");
+  const subjectDutyRenderer = source.slice(subjectDutyStart, subjectDutyEnd);
+  assert.doesNotMatch(subjectDutyRenderer, /onclick=/);
+  assert.match(subjectDutyRenderer, /data-delete-category/);
+  assert.match(subjectDutyRenderer, /button\.addEventListener\('click',[\s\S]*?deleteCustomCategory\(category\)/);
+
+  const dutyReviewStart = source.indexOf("function renderDutyAdminReview()");
+  const dutyReviewEnd = source.indexOf("async function updateDutyRecordStatus(", dutyReviewStart);
+  assert.ok(dutyReviewStart >= 0 && dutyReviewEnd > dutyReviewStart, "could not isolate duty review renderer");
+  const dutyReview = source.slice(dutyReviewStart, dutyReviewEnd);
+  assert.match(dutyReview, /ح\$\{escapeHtml\(String\(r\.period \?\? \x27—\x27\)\)\}/);
+});

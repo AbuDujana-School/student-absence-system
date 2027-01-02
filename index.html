@@ -7036,8 +7036,9 @@ function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   const bg = { success: 'bg-emerald-900/90 border-emerald-500 text-emerald-100', error: 'bg-red-900/90 border-red-500 text-red-100', info: 'bg-slate-900/90 border-teal-500 text-slate-100' };
   const ic = { success: 'fa-circle-check text-emerald-400', error: 'fa-circle-xmark text-red-400', info: 'fa-circle-info text-teal-400' };
-  toast.className = `toast-enter flex items-center gap-3 p-4 rounded-2xl border backdrop-blur-md shadow-2xl text-xs font-bold pointer-events-auto ${bg[type] || bg.success}`;
-  toast.innerHTML = `<i class="fa-solid ${ic[type] || ic.success} text-base flex-shrink-0"></i><span class="flex-grow">${escapeHtml(message)}</span><button onclick="dismissToast(this.parentElement)" class="text-slate-400 hover:text-white flex-shrink-0"><i class="fa-solid fa-xmark"></i></button>`;
+  const toastType = Object.prototype.hasOwnProperty.call(bg, type) ? type : 'success';
+  toast.className = `toast-enter flex items-center gap-3 p-4 rounded-2xl border backdrop-blur-md shadow-2xl text-xs font-bold pointer-events-auto ${bg[toastType]}`;
+  toast.innerHTML = `<i class="fa-solid ${ic[toastType]} text-base flex-shrink-0"></i><span class="flex-grow">${escapeHtml(message)}</span><button onclick="dismissToast(this.parentElement)" class="text-slate-400 hover:text-white flex-shrink-0"><i class="fa-solid fa-xmark"></i></button>`;
   container.appendChild(toast);
   setTimeout(() => dismissToast(toast), 5000);
 }
@@ -7067,8 +7068,12 @@ function showConfirm(message, options = {}) {
 }
 function showPrompt(message, options = {}) {
   return new Promise((resolve) => {
+    const allowedInputTypes = new Set(['text', 'number', 'password', 'email', 'tel', 'url', 'search']);
+    const inputType = allowedInputTypes.has(options.inputType) ? options.inputType : 'text';
+    const allowedInputModes = new Set(['none', 'text', 'tel', 'url', 'email', 'numeric', 'decimal', 'search']);
+    const inputMode = allowedInputModes.has(options.inputMode) ? options.inputMode : '';
     const modal = document.createElement('div'); modal.className = 'modal-shell';
-    modal.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700"><h3 class="font-extrabold text-lg mb-3 text-slate-800 dark:text-white">${escapeHtml(options.title || 'إدخال')}</h3><p class="text-sm text-slate-600 dark:text-slate-300 mb-3 whitespace-pre-line">${escapeHtml(message)}</p><input type="${options.inputType || 'text'}" ${options.inputMode ? `inputmode="${options.inputMode}"` : ''} data-input class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-bold outline-none text-slate-800 dark:text-white" value="${escapeHtml(options.defaultValue || '')}"><div class="flex gap-2 justify-end mt-5"><button data-action="cancel" class="px-4 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold">${escapeHtml(options.cancelText || 'إلغاء')}</button><button data-action="ok" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl text-xs font-bold shadow-md">${escapeHtml(options.okText || 'حفظ')}</button></div></div>`;
+    modal.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700"><h3 class="font-extrabold text-lg mb-3 text-slate-800 dark:text-white">${escapeHtml(options.title || 'إدخال')}</h3><p class="text-sm text-slate-600 dark:text-slate-300 mb-3 whitespace-pre-line">${escapeHtml(message)}</p><input type="${inputType}" ${inputMode ? `inputmode="${inputMode}"` : ''} data-input class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-bold outline-none text-slate-800 dark:text-white" value="${escapeHtml(options.defaultValue || '')}"><div class="flex gap-2 justify-end mt-5"><button data-action="cancel" class="px-4 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold">${escapeHtml(options.cancelText || 'إلغاء')}</button><button data-action="ok" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl text-xs font-bold shadow-md">${escapeHtml(options.okText || 'حفظ')}</button></div></div>`;
     document.body.appendChild(modal);
     const input = modal.querySelector('[data-input]');
     setTimeout(() => { input.focus(); input.select(); }, 50);
@@ -13556,7 +13561,9 @@ function loadSessionBehavior() {
   currentBehaviorRecord = Object.assign(Object.create(null), snapshotBehaviorRecords(sd.records));
   behaviorDirty = false; behaviorUndoStack = [];
   const tl = escapeHtml(sd.teacher || 'معلم');
-  document.getElementById('behaviorSessionDateStatus').innerHTML = sd.timestamp ? `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>` : `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600">لم يتم الرصد</span>`;
+  const safeToday = escapeHtml(today);
+  const safePeriod = escapeHtml(period);
+  document.getElementById('behaviorSessionDateStatus').innerHTML = sd.timestamp ? `التاريخ: <span class="text-teal-700 font-bold">${safeToday}</span> | الحصة ${safePeriod} | بواسطة: <span class="font-bold">${tl}</span>` : `التاريخ: <span class="text-teal-700 font-bold">${safeToday}</span> | الحصة ${safePeriod} | <span class="text-amber-600">لم يتم الرصد</span>`;
   const list = arabicSort(db.students[selectedBehaviorClass] || []);
   const container = document.getElementById('behaviorStudentsListContainer'); container.innerHTML = '';
   document.getElementById('behaviorStudentsCount').textContent = `إجمالي: ${list.length}`;
@@ -14339,7 +14346,7 @@ function exportAttendanceExcel() {
 }
 function populateReportClassSelect() { const s = document.getElementById('reportClassFilter'); if (!s) return; const selected = s.value; const options = buildComprehensiveAbsenceReportClassOptions(); s.innerHTML = options; const valid = options.includes('value="' + escapeHtml(selected) + '"'); s.value = valid ? selected : 'all'; }
 function resetReportFilters() { document.getElementById('reportClassFilter').value = 'all'; document.getElementById('reportDatePicker').value = getOmanLocalDate(); renderReportsSection(); }
-function populateBehaviorReportClassSelect() { const s = document.getElementById('behaviorReportClassFilter'); if (!s) return; const c = s.value; s.innerHTML = '<option value="all">جميع الصفوف</option>'; sortClassesList(db.classes).forEach(x => s.innerHTML += `<option value="${escapeHtml(x)}">صف ${formatClassName(x)}</option>`); s.value = db.classes.includes(c) ? c : 'all'; }
+function populateBehaviorReportClassSelect() { const s = document.getElementById('behaviorReportClassFilter'); if (!s) return; const c = s.value; s.innerHTML = '<option value="all">جميع الصفوف</option>'; sortClassesList(db.classes).forEach(x => s.innerHTML += `<option value="${escapeHtml(x)}">صف ${escapeHtml(formatClassName(x))}</option>`); s.value = db.classes.includes(c) ? c : 'all'; }
 function resetBehaviorReportFilters() { document.getElementById('behaviorReportClassFilter').value = 'all'; document.getElementById('behaviorReportDatePicker').value = getOmanLocalDate(); renderBehaviorReportsSection(); }
 function renderBehaviorReportsSection() {
   const cf = adminReportHostElement('behaviorReportClassFilter').value;
@@ -14520,6 +14527,7 @@ function sortClassesDescending(rowsArray) {
 }
 
 function toggleUrgentCategory(type) {
+  if (!['absent', 'escape', 'outside', 'late'].includes(type)) return;
   const container = document.getElementById('urgentCategoryDetailsContainer');
   if (!container) return;
   if (currentUrgentType === type && !container.classList.contains('hidden')) {
@@ -14539,7 +14547,13 @@ function renderUrgentCategoryDetails(type) {
     outside: { title: '🚶‍♂️ كشف تفاصيل حالات الخروج المصرح بها اليوم', color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-950/40' },
     late: { title: '⏰ كشف تفاصيل حالات التأخر عن الحصص اليوم', color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/40' }
   };
-  const selected = config[type] || config.absent;
+  if (!Object.prototype.hasOwnProperty.call(config, type)) {
+    currentUrgentType = null;
+    container.replaceChildren();
+    container.classList.add('hidden');
+    return;
+  }
+  const selected = config[type];
   const rows = getUrgentAttendanceRows(type);
   if (!rows.length) {
     container.innerHTML = '<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">لا توجد حالات مسجلة حالياً لهذه الفئة.</div>';
@@ -15610,8 +15624,8 @@ function renderSubjectDutyDays() {
   c.innerHTML = all.map(cat => { 
     const cd = sd[cat] || ''; 
     const isCustom = db.customCategories.includes(cat);
-    const delBtn = isCustom ? `<button onclick="deleteCustomCategory('${escapeHtml(cat)}')" class="text-red-500 hover:text-red-700 px-1" title="حذف الفئة"><i class="fa-solid fa-trash-can text-xs"></i></button>` : '';
-    return `<div class="border border-slate-200 rounded-xl p-3 bg-slate-50 dark:bg-slate-900/50">
+    const delBtn = isCustom ? '<button type="button" data-delete-category class="text-red-500 hover:text-red-700 px-1" title="حذف الفئة"><i class="fa-solid fa-trash-can text-xs"></i></button>' : '';
+    return `<div data-category-card="${escapeHtml(cat)}" class="border border-slate-200 rounded-xl p-3 bg-slate-50 dark:bg-slate-900/50">
       <div class="flex justify-between items-center mb-2">
         <div class="font-bold text-xs text-emerald-700 dark:text-emerald-300">${escapeHtml(cat)}</div>
         ${delBtn}
@@ -15619,6 +15633,10 @@ function renderSubjectDutyDays() {
       <select data-category="${escapeHtml(cat)}" class="subject-duty-select w-full p-2 border border-slate-200 rounded-xl text-xs bg-white dark:bg-slate-800 outline-none"><option value="">بدون مناوبة</option>${SCHOOL_DAYS.map(d => `<option value="${d}" ${cd === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`; 
   }).join('');
   c.querySelectorAll('.subject-duty-select').forEach(el => el.addEventListener('change', () => setCategoryDutyDay(el.dataset.category, el.value)));
+  c.querySelectorAll('[data-delete-category]').forEach(button => {
+    const category = button.closest('[data-category-card]')?.getAttribute('data-category-card');
+    if (category) button.addEventListener('click', () => { void deleteCustomCategory(category); });
+  });
 }
 
 async function addNewCustomCategory() {
@@ -17006,17 +17024,18 @@ function selectDutyPeriod(period) {
   selectedDutyPeriod = period;
 
   const badge = document.getElementById('dutyClassesPeriodBadge');
-  if (badge) badge.innerHTML = `<i class="fa-solid fa-clock"></i> ${periodNamesMap[period] || 'الحصة ' + period} · ${getOmanLocalDate()}`;
+  if (badge) badge.innerHTML = `<i class="fa-solid fa-clock"></i> ${escapeHtml(periodNamesMap[period] || 'الحصة ' + period)} · ${escapeHtml(getOmanLocalDate())}`;
 
   const list = document.getElementById('dutyClassesPageGrid');
   list.innerHTML = '';
   sortClassesList(db.classes).forEach(cn => {
+    const classLabel = escapeHtml(formatClassName(cn));
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.className = cn;
     btn.dataset.noTeacher = 'false';
     btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${classLabel}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
     btn.onclick = () => toggleDutyClassSelection(btn);
     list.appendChild(btn);
   });
@@ -17029,14 +17048,15 @@ function selectDutyPeriod(period) {
 function toggleDutyClassSelection(btn) {
   const isNoTeacher = btn.dataset.noTeacher === 'true';
   const cn = btn.dataset.className;
+  const classLabel = escapeHtml(formatClassName(cn));
   if (isNoTeacher) {
     btn.dataset.noTeacher = 'false';
     btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${classLabel}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
   } else {
     btn.dataset.noTeacher = 'true';
     btn.className = 'duty-class-card no-teacher relative bg-gradient-to-br from-rose-500 to-red-700 hover:from-rose-600 hover:to-red-800 text-white shadow-lg shadow-rose-500/40 border-2 border-rose-300 rounded-3xl p-4 sm:p-5 transition-all duration-300 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-white/25 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-user-slash text-lg"></i></div><span class="text-lg sm:text-xl font-black text-white pointer-events-none">صف <span dir="ltr" class="text-white">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/25 text-white px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none">بلا معلم ✖</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-white/25 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-user-slash text-lg"></i></div><span class="text-lg sm:text-xl font-black text-white pointer-events-none">صف <span dir="ltr" class="text-white">${classLabel}</span></span><span class="text-[10px] bg-white/25 text-white px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none">بلا معلم ✖</span>`;
   }
   updateDutySelectionCount();
 }
@@ -17259,7 +17279,7 @@ function renderDutyTodayRecords() {
   const isA = canManageDuty(activeUser);
   const rows = dutyData().records.filter(r => r.date === today && (isA || r.reportedBy === activeUser?.name));
   if (!rows.length) { el.innerHTML = '<p class="text-slate-400 text-xs">لا بلاغات.</p>'; return; }
-  el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${r.period}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
+  el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${escapeHtml(String(r.period ?? '—'))}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
 }
 function initDutyAdminPanel() {
   if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية إدارة المناوبة.', 'error'); return; }
@@ -17310,7 +17330,7 @@ function renderDutyAdminReview() {
     const controls = r.className === '__CLEAN__'
       ? `<span class="text-xs font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">🔒 مقفل</span>`
       : `<select data-id="${escapeHtml(String(r.id))}" onchange="updateDutyRecordStatus(this)" class="border rounded-lg p-2 text-xs bg-white dark:bg-slate-800"><option value="pending" ${r.status === 'pending' ? 'selected' : ''}>بانتظار</option><option value="absence" ${r.status === 'absence' ? 'selected' : ''}>غياب</option><option value="late" ${r.status === 'late' ? 'selected' : ''}>تأخر</option><option value="swap" ${r.status === 'swap' ? 'selected' : ''}>تبديل</option><option value="excused" ${r.status === 'excused' ? 'selected' : ''}>عذر</option><option value="dismissed" ${r.status === 'dismissed' ? 'selected' : ''}>غير مثبت</option></select>`;
-    return `<div class="border rounded-xl p-3 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-2 items-center bg-white dark:bg-slate-800"><div class="text-xs"><strong>${escapeHtml(r.date)} · ${escapeHtml(r.day)} · صف ${ltrHtml(displayName)} · ح${r.period}</strong><div class="text-slate-500 mt-1">المعلم: ${escapeHtml(r.teacherName || '—')} · المبلّغ: ${escapeHtml(r.reportedBy)}</div></div><span class="text-xs font-bold">${escapeHtml(dutyStatusLabel(r.status))}</span>${controls}</div>`;
+    return `<div class="border rounded-xl p-3 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-2 items-center bg-white dark:bg-slate-800"><div class="text-xs"><strong>${escapeHtml(r.date)} · ${escapeHtml(r.day)} · صف ${ltrHtml(displayName)} · ح${escapeHtml(String(r.period ?? '—'))}</strong><div class="text-slate-500 mt-1">المعلم: ${escapeHtml(r.teacherName || '—')} · المبلّغ: ${escapeHtml(r.reportedBy)}</div></div><span class="text-xs font-bold">${escapeHtml(dutyStatusLabel(r.status))}</span>${controls}</div>`;
   }).join('') : '<p class="text-slate-400 text-xs">لا بلاغات.</p>';
 }
 async function updateDutyRecordStatus(sel) {

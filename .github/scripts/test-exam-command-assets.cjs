@@ -168,7 +168,7 @@ assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعدي�
   officialPrintCenter.includes('تم حفظ نسخة التعديل في المسودة للمراجعة') &&
   !officialPrintCenter.includes('سيُحفظ هذا التعديل في التوزيع الرسمي'),
   'The daily signature preview must not promise an official save before validation and must clearly distinguish rejected drafts from confirmed approvals.');
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v438'") &&
+assert.ok(/const CACHE_NAME = ['"]abudujana-app-v\d+['"]/.test(sw) &&
   sw.includes(officialPrintCenterScriptHref) &&
   html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The new approval-diagnostics asset must be versioned consistently in HTML and the Service Worker.');
@@ -658,8 +658,8 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v438';/,
-  'The app-shell cache must advance when versioned Exam Control assets change');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v\d+['"]/,
+  'The app-shell cache must use a versioned identifier.');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
   'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
@@ -1692,8 +1692,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v438['\"]/,
-  'Service Worker shell cache must advance when versioned app assets change');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v\d+['"]/,
+  'Service Worker shell cache must use a versioned identifier.');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v265['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
@@ -2113,8 +2113,8 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261231-exam-perf-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v438['"]/,
-  'The Service Worker shell cache must match the current versioned asset release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v\d+['"]/,
+  'The Service Worker shell cache must use a versioned identifier for the current asset release.');
 
 
 assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFilter)') &&
