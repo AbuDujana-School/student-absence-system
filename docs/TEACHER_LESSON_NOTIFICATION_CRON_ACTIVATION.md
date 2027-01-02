@@ -8,6 +8,7 @@ This is an opt-in operator procedure, **not an automatically applied migration**
 - Provide owner-only maintenance pause/release helpers. An explicit maintenance marker wins over setting changes; release restores the state that applied before maintenance, then follows the live setting.
 - Serialize the existing cron setup and activation reconciliation with the same lock order (school_settings table, then the shared advisory lock); run setup as a transaction so a failed reconcile cannot leave a half-replaced job.
 - Accept only the two schedule forms produced by the current mainline installer and preserve the existing job ID, exact schedule, command, owner, database, and active state. Do not unschedule/recreate the live job.
+- Do not use `SELECT FOR UPDATE` against `cron.job`: Supabase owns that catalog as `supabase_admin`; the database `postgres` role has read access and the supported `cron.alter_job` function, but not direct `UPDATE` privilege. Use the shared advisory lock to serialize cooperating procedures and verify the resulting job state after each change.
 - Preserve manual maintenance pauses, the existing enabled setting, the minute cadence, the current weekend guard, job command, owner, database, retry windows, and Edge Function's last-moment disable check.
 - No public RPC, browser grant, storage of credentials, deletion of school records, or change to any other job.
 

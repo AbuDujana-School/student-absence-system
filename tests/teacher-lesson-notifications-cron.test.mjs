@@ -129,3 +129,27 @@ test("cron setup serializes with notification setting changes and reconciles aft
   assert.match(sql, /private\.teacher_lesson_notification_cron_activation/,
     "cron setup and the setting trigger must use the same advisory lock identity");
 });
+
+
+const activationSql = await readFile(
+  new URL("../supabase/operations/teacher-lesson-notifications-cron-activation.sql", import.meta.url),
+  "utf8",
+);
+const rollbackSql = await readFile(
+  new URL("../supabase/operations/teacher-lesson-notifications-cron-activation-rollback.sql", import.meta.url),
+  "utf8",
+);
+
+test("Supabase cron control uses cron.alter_job without row-locking the platform-owned cron.job catalog", () => {
+  for (const [name, source] of [
+    ["cron setup", sql],
+    ["activation controller", activationSql],
+    ["activation rollback", rollbackSql],
+  ]) {
+    assert.doesNotMatch(
+      source,
+      /from\s+cron\.job\b[^;]*\bfor\s+update\b/i,
+      name + " must not request row-level UPDATE locks on Supabase's platform-owned cron.job",
+    );
+  }
+});

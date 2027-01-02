@@ -53,9 +53,11 @@ BEGIN
   BEGIN
     SELECT jobid, active, schedule, command
       INTO STRICT v_job_id, v_active, v_schedule, v_command
+    -- Supabase owns cron.job as supabase_admin; postgres has SELECT plus cron.alter_job,
+    -- but no UPDATE privilege, so SELECT FOR UPDATE is not available here.
+    -- Cooperative setup, trigger, and maintenance operations share this advisory lock.
     FROM cron.job
-    WHERE jobname = 'teacher-lesson-notifications-every-minute'
-    FOR UPDATE;
+    WHERE jobname = 'teacher-lesson-notifications-every-minute';
   EXCEPTION
     WHEN no_data_found THEN RETURN;
     WHEN too_many_rows THEN RAISE EXCEPTION 'Ambiguous lesson notification dispatcher; no cron job was altered';
@@ -130,7 +132,7 @@ BEGIN
   BEGIN
     SELECT jobid, active, schedule, command
       INTO STRICT v_job_id, v_active, v_schedule, v_command
-    FROM cron.job WHERE jobname = 'teacher-lesson-notifications-every-minute' FOR UPDATE;
+    FROM cron.job WHERE jobname = 'teacher-lesson-notifications-every-minute';
   EXCEPTION
     WHEN no_data_found THEN RAISE EXCEPTION 'Lesson notification cron job does not exist';
     WHEN too_many_rows THEN RAISE EXCEPTION 'Ambiguous lesson notification cron job';
@@ -184,8 +186,7 @@ BEGIN
   BEGIN
     SELECT active, schedule, command INTO STRICT v_active, v_schedule, v_command
     FROM cron.job
-    WHERE jobid = v_job_id AND jobname = 'teacher-lesson-notifications-every-minute'
-    FOR UPDATE;
+    WHERE jobid = v_job_id AND jobname = 'teacher-lesson-notifications-every-minute';
   EXCEPTION
     WHEN no_data_found THEN
       DELETE FROM private.teacher_lesson_notification_cron_pause WHERE singleton;

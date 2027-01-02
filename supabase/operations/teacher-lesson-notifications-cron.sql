@@ -98,9 +98,10 @@ begin
   begin
     select jobid, username, schedule, command
       into strict v_job_id, v_owner, v_existing_schedule, v_existing_command
+    -- Supabase owns cron.job as supabase_admin; postgres may read it and call
+    -- cron.alter_job but cannot SELECT FOR UPDATE or UPDATE the catalog directly.
     from cron.job
-    where jobname = 'teacher-lesson-notifications-every-minute'
-    for update;
+    where jobname = 'teacher-lesson-notifications-every-minute';
   exception
     when no_data_found then
       perform cron.schedule('teacher-lesson-notifications-every-minute', v_schedule, v_command);

@@ -17,13 +17,14 @@ BEGIN
      to_regclass('private.teacher_lesson_notification_cron_pause') IS NULL THEN
     RETURN;
   END IF;
+  -- Supabase owns cron.job as supabase_admin; do not row-lock its catalog.
   SELECT j.jobid, j.active, j.schedule, j.command
     INTO v_job_id, v_active, v_schedule, v_command
   FROM cron.job j
   JOIN private.teacher_lesson_notification_cron_pause p ON p.job_id = j.jobid
   WHERE j.jobname = 'teacher-lesson-notifications-every-minute'
     AND p.singleton AND p.pause_reason = 'disabled'
-  FOR UPDATE OF j;
+  ;
   -- An explicit maintenance override is deliberately never auto-resumed by rollback.
   IF FOUND AND v_active IS FALSE THEN
     IF (v_schedule IS DISTINCT FROM '* * * * *' AND v_schedule IS DISTINCT FROM '* * * * 0-4,6')
