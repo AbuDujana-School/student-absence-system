@@ -989,6 +989,55 @@ jobs:
             exit 1
           fi
           echo "Deployed preview rejected both missing and unknown app sessions (HTTP 401)."
+      - name: Verify production gateway rejects missing and unknown app sessions without reading school tables
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs"
+
+          # Use the publishable key from the base/main application configuration on PRs.
+          # Never print this public client key into the workflow log.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+            key_ref="FETCH_HEAD"
+          else
+            key_ref="HEAD"
+          fi
+
+          publishable_key="$(git show "${key_ref}:index.html" | node -e '
+            const fs = require("node:fs");
+            const html = fs.readFileSync(0, "utf8");
+            const match = html.match(/const\\s+SUPABASE_ANON_KEY\\s*=\\s*IS_CLOUDFLARE_BRANCH_PREVIEW\\s*\\?\\s*"[^"]+"\\s*:\\s*"(sb_publishable_[A-Za-z0-9_-]+)"/);
+            if (!match) {
+              process.stderr.write("Production publishable key was not found in index.html.\\n");
+              process.exit(1);
+            }
+            process.stdout.write(match[1]);
+          ')"
+          test -n "$publishable_key"
+
+          # Invalid table is intentional: even if authentication regresses, the request
+          # is rejected by the table allowlist before any school-table query can run.
+          payload='{"action":"app_data_gateway_read","table":"__unauthenticated_smoke_invalid_table__","limit":1}'
+          missing_body="$(mktemp)"
+          unknown_body="$(mktemp)"
+          trap 'rm -f "$missing_body" "$unknown_body"; unset publishable_key' EXIT
+
+          missing_status="$(curl --silent --show-error --max-time 20 --output "$missing_body" --write-out '%{http_code}' --request POST "$endpoint" --header "apikey: $publishable_key" --header 'Content-Type: application/json' --data "$payload")"
+          if [[ "$missing_status" != "401" ]] || ! grep -Fq 'انتهت الجلسة' "$missing_body"; then
+            echo "Production gateway did not reject a request without an app session (HTTP $missing_status)."
+            exit 1
+          fi
+
+          unknown_token="$(printf '%064d' 0)"
+          unknown_status="$(curl --silent --show-error --max-time 20 --output "$unknown_body" --write-out '%{http_code}' --request POST "$endpoint" --header "apikey: $publishable_key" --header "Authorization: Bearer $unknown_token" --header 'Content-Type: application/json' --data "$payload")"
+          if [[ "$unknown_status" != "401" ]] || ! grep -Fq 'انتهت الجلسة' "$unknown_body"; then
+            echo "Production gateway did not reject an unknown app session (HTTP $unknown_status)."
+            exit 1
+          fi
+
+          echo "Production gateway rejected missing and unknown app sessions (HTTP 401); invalid-table probe prevented school-table access."
       - name: Run general app Supabase session store tests
         run: deno test supabase/functions/student-affairs/app_session_store_test.ts
       - name: Run report authorization tests
