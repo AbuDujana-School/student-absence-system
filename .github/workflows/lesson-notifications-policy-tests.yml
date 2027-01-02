@@ -12,6 +12,8 @@ on:
       - "supabase/migrations/*teacher_lesson_notification_ledger*"
       - "supabase/migrations/*teacher_lesson_notification_vault_config*"
       - "supabase/migrations/*teacher_lesson_notification_vault_config*"
+      - "supabase/migrations/*teacher_lesson_notifications_cron_schoolday_guard*"
+      - "tests/teacher-lesson-notifications-cron-guard.sql"
       - "supabase/operations/teacher-lesson-notifications-cron.sql"
       - "supabase/operations/teacher-lesson-notifications-cron-idle-control.sql"
       - "tests/teacher-lesson-notification-cron-idle-real.sh"
@@ -38,6 +40,8 @@ on:
       - "supabase/migrations/*teacher_push_subscriptions*"
       - "supabase/migrations/*teacher_lesson_notification_ledger*"
       - "supabase/migrations/*teacher_lesson_notification_vault_config*"
+      - "supabase/migrations/*teacher_lesson_notifications_cron_schoolday_guard*"
+      - "tests/teacher-lesson-notifications-cron-guard.sql"
       - "supabase/config.toml"
       - "supabase/operations/teacher-lesson-notifications-cron.sql"
       - "supabase/operations/teacher-lesson-notifications-cron-idle-control.sql"
@@ -125,6 +129,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notifications-migrations.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notifications-cron-guard.sql
 
 
   real-cron-schedule:
