@@ -112,3 +112,44 @@ test("UTC Friday can be omitted without losing a single Muscat school-day minute
   assert.equal(retained,eligible);
   console.log("Synthetic weekly scheduler starts:",baseline,"->",scheduled,"; retained school-day minutes:",retained);
 });
+
+
+test("cron setup serializes with notification setting changes and reconciles after scheduling", () => {
+  const begin = sql.indexOf("BEGIN;");
+  const tableLock = sql.indexOf("LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE", begin);
+  const lock = sql.indexOf("pg_advisory_xact_lock", begin);
+  const preflight = sql.indexOf("do $preflight$");
+  const schedule = sql.indexOf("do $schedule$");
+  const activation = sql.indexOf("private.reconcile_teacher_lesson_notification_cron_activation()");
+  const commit = sql.lastIndexOf("COMMIT;");
+  assert.ok(begin >= 0 && tableLock > begin && lock > tableLock && preflight > lock,
+    "the setup transaction must lock school_settings before the shared advisory lock and preflight");
+  assert.ok(schedule > preflight && activation > schedule && commit > activation,
+    "the optional activation state must be reconciled after scheduling and before commit");
+  assert.match(sql, /private\.teacher_lesson_notification_cron_activation/,
+    "cron setup and the setting trigger must use the same advisory lock identity");
+});
+
+
+const activationSql = await readFile(
+  new URL("../supabase/operations/teacher-lesson-notifications-cron-activation.sql", import.meta.url),
+  "utf8",
+);
+const rollbackSql = await readFile(
+  new URL("../supabase/operations/teacher-lesson-notifications-cron-activation-rollback.sql", import.meta.url),
+  "utf8",
+);
+
+test("Supabase cron control uses cron.alter_job without row-locking the platform-owned cron.job catalog", () => {
+  for (const [name, source] of [
+    ["cron setup", sql],
+    ["activation controller", activationSql],
+    ["activation rollback", rollbackSql],
+  ]) {
+    assert.doesNotMatch(
+      source,
+      /from\s+cron\.job\b[^;]*\bfor\s+update\b/i,
+      name + " must not request row-level UPDATE locks on Supabase's platform-owned cron.job",
+    );
+  }
+});

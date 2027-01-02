@@ -17,7 +17,9 @@
 -- This preflight intentionally runs before touching the job.
 -- No trigger or new privilege is installed. Apply only with operator approval.
 BEGIN;
-SELECT pg_advisory_xact_lock(hashtextextended('teacher_lesson_notifications_cron_setup', 0));
+-- Match the activation trigger lock order: school settings before the shared advisory lock.
+LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE;
+SELECT pg_advisory_xact_lock(hashtextextended('private.teacher_lesson_notification_cron_activation', 0));
 do $preflight$
 declare
   missing_secrets text;
@@ -96,9 +98,10 @@ begin
   begin
     select jobid, username, schedule, command
       into strict v_job_id, v_owner, v_existing_schedule, v_existing_command
+    -- Supabase owns cron.job as supabase_admin; postgres may read it and call
+    -- cron.alter_job but cannot SELECT FOR UPDATE or UPDATE the catalog directly.
     from cron.job
-    where jobname = 'teacher-lesson-notifications-every-minute'
-    for update;
+    where jobname = 'teacher-lesson-notifications-every-minute';
   exception
     when no_data_found then
       perform cron.schedule('teacher-lesson-notifications-every-minute', v_schedule, v_command);
@@ -118,4 +121,14 @@ begin
   end if;
 end
 $schedule$;
+
+-- Reconcile the optional controller after both an existing-job update and a fresh schedule.
+DO $activation$
+BEGIN
+  IF to_regprocedure('private.reconcile_teacher_lesson_notification_cron_activation()') IS NOT NULL THEN
+    PERFORM private.reconcile_teacher_lesson_notification_cron_activation();
+  END IF;
+END
+$activation$;
+
 COMMIT;
