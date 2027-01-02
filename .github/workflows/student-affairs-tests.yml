@@ -1082,8 +1082,9 @@ jobs:
             echo "Production $slug rejected missing authentication (HTTP 401)."
           }
 
-          # Unsupported no-op action names force each handler to reject the
-          # missing session before it can resolve data or perform a mutation.
+          # Session-gated handlers reject the missing app session before school-record queries.
+          # The cron-only sender loads protected runtime notification config to compare the
+          # missing x-cron-secret, then rejects before school settings, timetable, or delivery queries.
           check_unauthenticated "academic-performance" '{"action":"__unauthenticated_smoke_noop__"}'
           check_unauthenticated "exam-control" '{"action":"__unauthenticated_smoke_noop__"}'
           check_unauthenticated "morning-assembly-lateness" '{"action":"report"}'
